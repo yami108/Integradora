@@ -1,79 +1,75 @@
 import datetime
-import tkinter as tk
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+from matplotlib.patches import Patch
 
-# Datos del proyecto
-tasks = [
-    ("A01 Levantar requisitos", "2026-10-19", "2026-10-25", "2026-10-19", "2026-10-25", False),
-    ("A02 Priorizar requisitos", "2026-10-26", "2026-10-30", "2026-10-26", "2026-10-30", False),
-    ("A03 Modelo E-R y UUIDs", "2026-10-28", "2026-11-03", "2026-10-28", "2026-11-03", False),
-    ("A04 Clases UML / UI Mockups", "2026-11-02", "2026-11-07", "2026-11-02", "2026-11-07", False),
-    ("H1 Corte 1: Línea Base", "2026-11-07", "2026-11-08", "2026-11-07", "2026-11-08", False),
-    ("A05 Documentación A03-A", "2026-11-09", "2026-11-13", "2026-11-09", "2026-11-13", False),
-    ("A06 Login y Roles", "2026-11-09", "2026-11-16", "2026-11-09", "2026-11-16", False),
-    ("A07 UI Registro Alumnos", "2026-11-14", "2026-11-20", "2026-11-14", "2026-11-20", False),
-    ("A08 CRUD Alumnos", "2026-11-16", "2026-11-22", "2026-11-16", "2026-11-22", False),
-    ("A09 Video A03-B", "2026-11-18", "2026-11-23", "2026-11-18", "2026-11-23", False),
-    ("H2 Corte 2: Presentación A03-B", "2026-11-23", "2026-11-24", "2026-11-23", "2026-11-24", False),
-    ("A10 Cobros y Recargos", "2026-11-25", "2026-11-30", "2026-11-25", "2026-11-30", False),
-    ("A11 (Cambio) BD Docentes", "2026-11-27", "2026-12-02", "2026-11-27", "2026-12-06", True),
-    ("A12 (Cambio) UI Docentes", "2026-12-01", "2026-12-05", "2026-12-03", "2026-12-07", True),
-    ("A13 Pruebas Integración QA", "2026-12-04", "2026-12-08", "2026-12-06", "2026-12-08", False),
-    ("H3 Corte 3: Módulo Financiero", "2026-12-08", "2026-12-09", "2026-12-08", "2026-12-09", False),
-    ("A14 Sincronizador Nube", "2026-12-10", "2026-12-14", "2026-12-10", "2026-12-14", False),
-    ("A15 Pruebas Colisión UUIDs", "2026-12-12", "2026-12-16", "2026-12-12", "2026-12-16", False),
-    ("A16 Simulación Gantt", "2026-12-14", "2026-12-17", "2026-12-14", "2026-12-17", False),
-    ("A17 Pruebas UAT Cliente", "2026-12-16", "2026-12-19", "2026-12-16", "2026-12-19", False),
-    ("A18 Reportes Financieros", "2026-12-17", "2026-12-20", "2026-12-17", "2026-12-20", False),
-    ("A19 Empaquetado final (.exe)", "2026-12-19", "2026-12-21", "2026-12-19", "2026-12-21", False),
-    ("H4 Corte 4: Expo Final", "2026-12-21", "2026-12-22", "2026-12-21", "2026-12-22", False)
+data = [
+    ("A01 Levantar requisitos con el institut", "2026-09-27", "2026-10-02", "2026-09-27", "2026-10-02", False),
+    ("A02 Priorizar requisitos (MoSCoW y valo", "2026-10-02", "2026-10-06", "2026-10-02", "2026-10-06", False),
+    ("A03 Elaborar EDT y diccionario", "2026-10-05", "2026-10-09", "2026-10-06", "2026-10-09", False),
+    ("H1 Corte de octubre", "2026-10-08", "2026-10-09", "2026-10-08", "2026-10-09", False),
+    ("A04 Disenar modelo de base de datos", "2026-10-09", "2026-10-13", "2026-10-09", "2026-10-13", False),
+    ("A05 Disenar mockups de la interfaz", "2026-10-09", "2026-10-13", "2026-10-09", "2026-10-13", False),
+    ("Solicitud cambios: Docentes y Finanzas", "2026-10-12", "2026-10-15", "2026-10-12", "2026-10-15", True),
+    ("A06 Crear la BD en PostgreSQL", "2026-10-13", "2026-10-17", "2026-10-14", "2026-10-18", False),
+    ("A07 Modulo de login y roles", "2026-10-16", "2026-10-20", "2026-10-16", "2026-10-20", False),
+    ("A08 Modulo de captura de calificaciones", "2026-10-20", "2026-11-03", None, None, False),
+    ("A09 Importacion desde Excel", "2026-10-24", "2026-11-03", None, None, False),
+    ("A10 Modulo de administrador", "2026-10-24", "2026-11-03", None, None, False),
+    ("A11 Reportes de calificaciones", "2026-11-03", "2026-11-10", None, None, False),
+    ("A12 Pruebas funcionales", "2026-11-03", "2026-11-12", None, None, False),
+    ("H2 Corte de noviembre", "2026-11-12", "2026-11-13", None, None, False),
+    ("A13 Correccion de errores", "2026-11-13", "2026-11-20", None, None, False),
+    ("A14 Instalador y manual de usuario", "2026-11-15", "2026-11-25", None, None, False),
+    ("A15 Pruebas con personal del instituto", "2026-11-25", "2026-11-28", None, None, False),
+    ("A18 Ficha resumen y preguntas del quiz", "2026-11-28", "2026-12-02", None, None, False),
+    ("A19 Paquete PDF y presentacion", "2026-11-28", "2026-12-05", None, None, False),
+    ("A20 Ensayo cronometrado de la exposicio", "2026-12-05", "2026-12-10", None, None, False),
+    ("H3 Expo de diciembre", "2026-12-11", "2026-12-12", None, None, False)
 ]
 
 def parse_date(d_str):
+    if d_str is None:
+        return None
     return datetime.datetime.strptime(d_str, "%Y-%m-%d")
 
-start_base = parse_date("2026-10-15")
+fig, ax = plt.subplots(figsize=(13, 12), facecolor='#0F172A')
+ax.set_facecolor('#0F172A')
 
-root = tk.Tk()
-root.title("Gantt: Línea Base vs Real (Instituto de Radiología)")
-
-canvas = tk.Canvas(root, width=900, height=750, bg="white")
-canvas.pack(fill=tk.BOTH, expand=True)
-
-canvas.create_text(450, 20, text="Diagrama de Gantt: Línea Base vs Avanze Real", font=("Arial", 14, "bold"))
-
-# Leyenda
-canvas.create_rectangle(600, 35, 630, 45, fill="#D3D3D3", outline="")
-canvas.create_text(670, 40, text="Línea Base", font=("Arial", 9))
-canvas.create_rectangle(720, 35, 750, 45, fill="#1F77B4", outline="")
-canvas.create_text(780, 40, text="Ejecución Real", font=("Arial", 9))
-canvas.create_rectangle(820, 35, 850, 45, fill="#FF7F0E", outline="")
-canvas.create_text(870, 40, text="Cambio", font=("Arial", 9))
-
-y_start = 60
-bar_height = 10
-
-for name, lb_s, lb_e, r_s, r_e, is_change in tasks:
-    lb_s_dt = parse_date(lb_s)
-    lb_e_dt = parse_date(lb_e)
-    r_s_dt = parse_date(r_s)
-    r_e_dt = parse_date(r_e)
+for row in data:
+    task, ini_lb, fin_lb, ini_r, fin_r, es_cambio = row
     
-    x_lb_start = 220 + (lb_s_dt - start_base).days * 10
-    x_lb_end = 220 + (lb_e_dt - start_base).days * 10
+    dt_ini_lb = parse_date(ini_lb)
+    dt_fin_lb = parse_date(fin_lb)
+    dur_lb = (dt_fin_lb - dt_ini_lb).days
     
-    x_r_start = 220 + (r_s_dt - start_base).days * 10
-    x_r_end = 220 + (r_e_dt - start_base).days * 10
+    ax.barh(task, dur_lb, left=dt_ini_lb, color='#334155', edgecolor='#475569', height=0.5, align='center', linewidth=0.8)
     
-    # Nombre de la tarea
-    canvas.create_text(210, y_start + 12, text=name, anchor="e", font=("Arial", 8))
-    
-    # Barra Línea Base (Gris)
-    canvas.create_rectangle(x_lb_start, y_start, x_lb_end, y_start + bar_height, fill="#D3D3D3", outline="")
-    
-    # Barra Real (Azul o Naranja si es cambio)
-    color_real = "#FF7F0E" if is_change else "#1F77B4"
-    canvas.create_rectangle(x_r_start, y_start + 12, x_r_end, y_start + 12 + bar_height, fill=color_real, outline="")
-    
-    y_start += 28
+    if ini_r is not None and fin_r is not None:
+        dt_ini_r = parse_date(ini_r)
+        dt_fin_r = parse_date(fin_r)
+        dur_r = (dt_fin_r - dt_ini_r).days
+        color_bar = '#FF9F0A' if es_cambio else '#A855F7'
+        ax.barh(task, dur_r, left=dt_ini_r, color=color_bar, height=0.28, align='center', zorder=3)
 
-root.mainloop()
+ax.invert_yaxis()
+ax.xaxis.set_major_formatter(mdates.DateFormatter('%d-%b'))
+ax.xaxis.set_major_locator(mdates.DayLocator(interval=7))
+
+for spine in ['top', 'right', 'left', 'bottom']:
+    ax.spines[spine].set_visible(False)
+
+plt.xticks(rotation=0, fontsize=10, color='#94A3B8', fontweight='bold')
+plt.yticks(fontsize=9.5, color='#E2E8F0', fontweight='500')
+plt.title('DIAGRAMA DE GANTT: LÍNEA BASE VS EJECUCIÓN REAL', fontsize=13, fontweight='bold', pad=20, color='#F8FAFC', loc='left')
+plt.grid(axis='x', linestyle=':', alpha=0.2, color='#94A3B8')
+
+legend_elements = [
+    Patch(facecolor='#334155', edgecolor='#475569', label='Línea Base'),
+    Patch(facecolor='#A855F7', label='Ejecución Real'),
+    Patch(facecolor='#FF9F0A', label='Solicitud de Cambios')
+]
+ax.legend(handles=legend_elements, loc='upper right', facecolor='#1E293B', edgecolor='#334155', labelcolor='#F8FAFC', fontsize=9.5, framealpha=0.8)
+
+plt.tight_layout()
+plt.show()
