@@ -1,3 +1,4 @@
+#Creacion de la base de datos en su primra fase.
 CREATE DATABASE "IPR_durango";
 
 CREATE SCHEMA IF NOT EXISTS sistema;
@@ -121,3 +122,40 @@ INSERT INTO finanzas.catalogo_pagos (clave_concepto, nombre_concepto, monto_base
 ('TE',       'Título Electrónico', 0.00),
 ('CR',       'Credenciales', 0.00),
 ('UNIFORME', 'Uniforme Escolar', 0.00);
+
+#Modificamos los tres esquemaas que teniamos para juntarlos en uno nuevo llamado ipr. (04/11/2026)
+
+ALTER SCHEMA academico RENAME TO ipr;
+
+
+ALTER TABLE sistema.personal SET SCHEMA ipr;
+ALTER TABLE sistema.usuarios SET SCHEMA ipr;
+ALTER TABLE sistema.solicitudes_acceso SET SCHEMA ipr;
+
+
+ALTER TABLE finanzas.catalogo_pagos SET SCHEMA ipr;
+ALTER TABLE finanzas.pagos_alumnos SET SCHEMA ipr;
+
+
+DROP SCHEMA IF EXISTS sistema;
+DROP SCHEMA IF EXISTS finanzas;
+
+
+
+
+#Creamos una nueva tabla catalogo de materias y conectamos la llave primaria a la tabla asignaciones_materias haciendola llave foranea dentro. (05/11/2026)
+CREATE TABLE IF NOT EXISTS ipr.materias (
+    id_materia SERIAL PRIMARY KEY,
+    nombre_materia VARCHAR(100) NOT NULL unique
+);
+
+ALTER TABLE ipr.asignaciones_clase 
+    DROP COLUMN IF EXISTS nombre_materia,
+    ADD COLUMN id_materia INT NOT NULL;
+
+ALTER TABLE ipr.asignaciones_clase
+    ADD CONSTRAINT fk_asignaciones_materias
+    FOREIGN KEY (id_materia) 
+    REFERENCES ipr.materias(id_materia)
+    ON DELETE RESTRICT
+    ON UPDATE CASCADE;
