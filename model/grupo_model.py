@@ -1,0 +1,71 @@
+from datetime import date
+
+from model.conexion import BaseModel
+
+MODALIDADES = ("SEMESTRAL", "CUATRIMESTRAL")
+TURNOS = ("MATUTINO", "VESPERTINO", "SABATINO")
+
+
+class GrupoModel(BaseModel):
+    _COLS = ("clave_institucion", "clave_carrera", "cct", "nivel_educativo", "numero_acuerdo_rvoe",
+             "fecha_acuerdo_rvoe", "modalidad_educativa", "grado_grupo", "turno",
+             "anio_escolar", "ciclo_escolar")
+    _LIMITES = {"clave_institucion": 6, "clave_carrera": 6, "cct": 10, "nivel_educativo": 20,
+                "numero_acuerdo_rvoe": 8, "grado_grupo": 3, "anio_escolar": 4, "ciclo_escolar": 10}
+
+    def _normalizar(self, datos: dict) -> dict:
+        d = {c: datos.get(c) for c in self._COLS}
+        for c, v in d.items():
+            if isinstance(v, str):
+                d[c] = v.strip() or None
+        for c in ("grado_grupo", "cct", "clave_institucion", "clave_carrera"):
+            if d[c]:
+                d[c] = d[c].upper()
+        if d["modalidad_educativa"] not in MODALIDADES:
+            raise ValueError(f"Modalidad inválida: {', '.join(MODALIDADES)}.")
+        if d["turno"] not in TURNOS:
+            raise ValueError(f"Turno inválido: {', '.join(TURNOS)}.")
+        if not d["grado_grupo"]:
+            raise ValueError("El grado/grupo es obligatorio (ej. 1A, 3B).")
+        for c, maximo in self._LIMITES.items():
+            if d[c] and len(d[c]) > maximo:
+                raise ValueError(f"'{c}' no puede exceder {maximo} caracteres.")
+        if d["fecha_acuerdo_rvoe"] is not None and not isinstance(d["fecha_acuerdo_rvoe"], date):
+            raise ValueError("Fecha de acuerdo RVOE inválida.")
+        return d
+
+    def _verificar_duplicado(self, d: dict, id_grupo: int | None) -> None:
+        if self._fetch_one(
+                "SELECT 1 FROM ipr.grupos WHERE grado_grupo = %s AND turno = %s "
+                "AND ciclo_escolar IS NOT DISTINCT FROM %s AND clave_carrera IS NOT DISTINCT FROM %s "
+                "AND id_grupo IS DISTINCT FROM %s",
+                (d["grado_grupo"], d["turno"], d["ciclo_escolar"], d["clave_carrera"], id_grupo)):
+            raise ValueError("Ya existe un grupo con el mismo grado, turno, carrera y ciclo escolar.")
+
+    def crear(self, datos: dict, id_usuario_admin: int) -> int:
+        self._exigir_admin(id_usuario_admin, "crear grupos")
+        d = self._normalizar(datos)
+        self._verificar_duplicado(d, None)
+        cols = ", ".join(self._COLS)
+        marcas = ", ".join(f"%({c})s" for c in self._COLS)
+        return self._fetch_one(f"INSERT INTO ipr.grupos ({cols}) VALUES ({marcas}) RETURNING id_grupo", d)["id_grupo"]
+
+    def actualizar(self, id_grupo: int, datos: dict, id_usuario_admin: int) -> bool:
+        self._exigir_admin(id_usuario_admin, "modificar grupos")
+        d = self._normalizar(datos)
+        self._verificar_duplicado(d, id_grupo)
+        sets = ", ".join(f"{c} = %({c})s" for c in self._COLS)
+        return self._execute(f"UPDATE ipr.grupos SET {sets} WHERE id_grupo = %(id_grupo)s",
+                             {**d, "id_grupo": id_grupo}) > 0
+
+    def obtener(self, id_grupo: int):
+        return self._fetch_one("SELECT * FROM ipr.grupos WHERE id_grupo = %s", (id_grupo,))
+
+    def listar(self):
+        return self._fetch_all("SELECT * FROM ipr.grupos ORDER BY ciclo_escolar DESC NULLS LAST, grado_grupo")
+
+    def listar_con_conteo(self):
+        return self._fetch_all(
+            "SELECT g.*, count(a.id_alumno) FILTER (WHERE a.estatus = 'ACTIVO') AS alumnos_activos "
+            "FROM ipr.grupos g LEFT JOIN ipr.alumnos a USING (id_grupo) "
+            "GROUP BY g.id_grupo ORDER BY g.ciclo_escolar DESC NULLS LAST, g.grado_grupo, g.turno")

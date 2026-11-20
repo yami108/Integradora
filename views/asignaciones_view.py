@@ -1,0 +1,185 @@
+import tkinter as tk
+from tkinter import ttk, simpledialog
+
+from views.mensajes import MensajesMixin
+
+TODOS = "(Todos)"
+
+
+class AsignacionesView(ttk.Frame, MensajesMixin):
+    """Pantalla con dos pestañas: asignaciones de clase y catálogo de materias."""
+
+    def __init__(self, parent):
+        super().__init__(parent, padding=10)
+        barra = ttk.Frame(self)
+        barra.pack(fill="x")
+        self.btn_volver = ttk.Button(barra, text="← Menú")
+        self.btn_volver.pack(side="left")
+        ttk.Label(barra, text="Materias y asignaciones de clase", font=("Segoe UI", 15, "bold")).pack(side="left", padx=12)
+
+        self.notebook = ttk.Notebook(self)
+        self.notebook.pack(fill="both", expand=True, pady=(8, 0))
+        self._construir_asignaciones()
+        self._construir_materias()
+
+    # ---------- pestaña 1: asignaciones ----------
+    def _construir_asignaciones(self):
+        tab = ttk.Frame(self.notebook, padding=8)
+        self.notebook.add(tab, text="Asignaciones de clase")
+        filtros = ttk.Frame(tab)
+        filtros.pack(fill="x", pady=(0, 6))
+        ttk.Label(filtros, text="Grupo").pack(side="left")
+        self.combo_grupo = ttk.Combobox(filtros, state="readonly", width=48, values=[TODOS])
+        self.combo_grupo.current(0)
+        self.combo_grupo.pack(side="left", padx=(4, 12))
+        ttk.Label(filtros, text="Docente").pack(side="left")
+        self.combo_docente = ttk.Combobox(filtros, state="readonly", width=34, values=[TODOS])
+        self.combo_docente.current(0)
+        self.combo_docente.pack(side="left", padx=4)
+
+        cols = ("materia", "grupo", "turno", "ciclo", "docente")
+        self.tree_asig = ttk.Treeview(tab, columns=cols, show="headings", selectmode="browse")
+        for c, t, w in zip(cols, ("Materia", "Grupo", "Turno", "Ciclo", "Docente"), (280, 70, 100, 110, 300)):
+            self.tree_asig.heading(c, text=t)
+            self.tree_asig.column(c, width=w, anchor="w")
+        self.tree_asig.tag_configure("inactivo", foreground="#b00020")
+        self.tree_asig.pack(fill="both", expand=True)
+        self.lbl_total = ttk.Label(tab, text="")
+        self.lbl_total.pack(anchor="w", pady=(4, 0))
+        acciones = ttk.Frame(tab)
+        acciones.pack(fill="x", pady=(6, 0))
+        self.btn_nueva = ttk.Button(acciones, text="Nueva asignación")
+        self.btn_cambiar = ttk.Button(acciones, text="Cambiar docente")
+        self.btn_quitar = ttk.Button(acciones, text="Quitar asignación")
+        for b in (self.btn_nueva, self.btn_cambiar, self.btn_quitar):
+            b.pack(side="left", padx=(0, 6))
+
+    # ---------- pestaña 2: catálogo ----------
+    def _construir_materias(self):
+        tab = ttk.Frame(self.notebook, padding=8)
+        self.notebook.add(tab, text="Catálogo de materias")
+        cols = ("materia", "grupos")
+        self.tree_mat = ttk.Treeview(tab, columns=cols, show="headings", selectmode="browse")
+        self.tree_mat.heading("materia", text="Materia")
+        self.tree_mat.heading("grupos", text="Grupos donde se imparte")
+        self.tree_mat.column("materia", width=520, anchor="w")
+        self.tree_mat.column("grupos", width=170, anchor="center")
+        self.tree_mat.pack(fill="both", expand=True)
+        acciones = ttk.Frame(tab)
+        acciones.pack(fill="x", pady=(6, 0))
+        self.btn_mat_nueva = ttk.Button(acciones, text="Nueva materia")
+        self.btn_mat_renombrar = ttk.Button(acciones, text="Renombrar")
+        self.btn_mat_eliminar = ttk.Button(acciones, text="Eliminar")
+        for b in (self.btn_mat_nueva, self.btn_mat_renombrar, self.btn_mat_eliminar):
+            b.pack(side="left", padx=(0, 6))
+
+    # ---------- enlace ----------
+    def vincular(self, ctrl):
+        self.btn_volver.configure(command=ctrl.volver)
+        self.combo_grupo.bind("<<ComboboxSelected>>", lambda e: ctrl.buscar())
+        self.combo_docente.bind("<<ComboboxSelected>>", lambda e: ctrl.buscar())
+        self.btn_nueva.configure(command=ctrl.nueva_asignacion)
+        self.btn_cambiar.configure(command=ctrl.cambiar_docente)
+        self.btn_quitar.configure(command=ctrl.quitar_asignacion)
+        self.btn_mat_nueva.configure(command=ctrl.nueva_materia)
+        self.btn_mat_renombrar.configure(command=ctrl.renombrar_materia)
+        self.btn_mat_eliminar.configure(command=ctrl.eliminar_materia)
+
+    # ---------- lectura ----------
+    def filtros(self) -> dict:
+        ig, idoc = self.combo_grupo.current(), self.combo_docente.current()
+        return {"indice_grupo": ig - 1 if ig > 0 else None, "indice_docente": idoc - 1 if idoc > 0 else None}
+
+    def asignacion_seleccionada(self) -> int | None:
+        sel = self.tree_asig.selection()
+        return int(sel[0]) if sel else None
+
+    def materia_seleccionada(self) -> int | None:
+        sel = self.tree_mat.selection()
+        return int(sel[0]) if sel else None
+
+    def pedir_texto(self, titulo: str, mensaje: str, inicial: str = "") -> str | None:
+        return simpledialog.askstring(titulo, mensaje, initialvalue=inicial, parent=self)
+
+    # ---------- escritura ----------
+    def cargar_filtros(self, grupos: list[str], docentes: list[str]):
+        ig, idoc = self.combo_grupo.current(), self.combo_docente.current()
+        self.combo_grupo.configure(values=[TODOS, *grupos])
+        self.combo_docente.configure(values=[TODOS, *docentes])
+        self.combo_grupo.current(ig if 0 <= ig <= len(grupos) else 0)
+        self.combo_docente.current(idoc if 0 <= idoc <= len(docentes) else 0)
+
+    def cargar_asignaciones(self, filas):
+        self.tree_asig.delete(*self.tree_asig.get_children())
+        for a in filas:
+            activo = a["docente_activo"]
+            self.tree_asig.insert("", "end", iid=str(a["id_asignacion"]), tags=() if activo else ("inactivo",),
+                                  values=(a["nombre_materia"], a["grado_grupo"], a["turno"], a["ciclo_escolar"] or "—",
+                                          a["docente"] + ("" if activo else " (INACTIVO)")))
+        self.lbl_total.configure(text=f"{len(filas)} asignación(es)")
+
+    def cargar_materias(self, filas):
+        self.tree_mat.delete(*self.tree_mat.get_children())
+        for m in filas:
+            self.tree_mat.insert("", "end", iid=str(m["id_materia"]), values=(m["nombre_materia"], m["asignaciones"]))
+
+
+class AsignacionFormView(tk.Toplevel, MensajesMixin):
+    """Alta de asignación (grupo + materia + docente) o cambio de docente (si se pasa `resumen`)."""
+
+    def __init__(self, parent, titulo: str, grupos: list[str], materias: list[str], docentes: list[str],
+                 resumen: str | None = None):
+        super().__init__(parent)
+        self.title(titulo)
+        self.resizable(False, False)
+        self.transient(parent)
+        self.edicion = resumen is not None
+        marco = ttk.Frame(self, padding=14)
+        marco.pack(fill="both", expand=True)
+        fila = 0
+        if self.edicion:
+            ttk.Label(marco, text=resumen, font=("Segoe UI", 10, "bold")).grid(row=0, column=0, columnspan=2,
+                                                                              sticky="w", pady=(0, 8))
+            fila = 1
+        else:
+            ttk.Label(marco, text="Grupo *").grid(row=0, column=0, sticky="w", pady=3)
+            self.combo_grupo = ttk.Combobox(marco, state="readonly", values=grupos, width=60)
+            self.combo_grupo.grid(row=0, column=1, pady=3)
+            ttk.Label(marco, text="Materia *").grid(row=1, column=0, sticky="w", pady=3)
+            self.combo_materia = ttk.Combobox(marco, state="readonly", values=materias, width=60)
+            self.combo_materia.grid(row=1, column=1, pady=3)
+            fila = 2
+        ttk.Label(marco, text="Docente *").grid(row=fila, column=0, sticky="w", pady=3)
+        self.combo_docente = ttk.Combobox(marco, state="readonly", values=docentes, width=60)
+        self.combo_docente.grid(row=fila, column=1, pady=3)
+        pie = ttk.Frame(marco)
+        pie.grid(row=fila + 1, column=0, columnspan=2, sticky="e", pady=(12, 0))
+        self.btn_guardar = ttk.Button(pie, text="Guardar" if self.edicion else "Guardar y cerrar")
+        self.btn_guardar.pack(side="left", padx=(0, 6))
+        self.btn_otra = None
+        if not self.edicion:
+            self.btn_otra = ttk.Button(pie, text="Guardar y agregar otra")
+            self.btn_otra.pack(side="left", padx=(0, 6))
+        self.btn_cancelar = ttk.Button(pie, text="Cancelar")
+        self.btn_cancelar.pack(side="left")
+        self.grab_set()
+
+    def vincular(self, ctrl):
+        if self.edicion:
+            self.btn_guardar.configure(command=ctrl.guardar_cambio_docente)
+        else:
+            self.btn_guardar.configure(command=ctrl.guardar_asignacion)
+            self.btn_otra.configure(command=ctrl.guardar_y_otra)
+        self.btn_cancelar.configure(command=ctrl.cerrar_formulario)
+        self.protocol("WM_DELETE_WINDOW", ctrl.cerrar_formulario)
+
+    def datos(self) -> dict:
+        return {"indice_grupo": self.combo_grupo.current() if not self.edicion else -1,
+                "indice_materia": self.combo_materia.current() if not self.edicion else -1,
+                "indice_docente": self.combo_docente.current()}
+
+    def preparar_siguiente(self):
+        """Conserva el grupo y limpia materia y docente para capturar la siguiente."""
+        self.combo_materia.set("")
+        self.combo_docente.set("")
+        self.combo_materia.focus_set()

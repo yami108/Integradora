@@ -1,0 +1,112 @@
+from dataclasses import dataclass, asdict
+from typing import Optional
+
+from model.conexion import BaseModel
+
+TIPOS_PERSONAL = ("DOCENTE", "ADMINISTRATIVO", "SECRETARIA", "DIRECTIVO")
+CAMPOS_URL = ("curriculum_url", "acta_nacimiento_url", "ine_url", "titulo_url",
+              "cedula_profesional_url", "comprobante_domicilio_url")
+
+
+@dataclass
+class Personal:
+    tipo_personal: str
+    nombre: str
+    primer_apellido: str
+    curp: str
+    rfc: str
+    segundo_apellido: Optional[str] = None
+    estatus: bool = True
+    curriculum_url: Optional[str] = None
+    acta_nacimiento_url: Optional[str] = None
+    ine_url: Optional[str] = None
+    titulo_url: Optional[str] = None
+    cedula_profesional_url: Optional[str] = None
+    comprobante_domicilio_url: Optional[str] = None
+    id_personal: Optional[int] = None
+
+    def validar(self) -> None:
+        for campo in ("segundo_apellido", *CAMPOS_URL):
+            setattr(self, campo, (getattr(self, campo) or "").strip() or None)
+        self.nombre = self.nombre.strip()
+        self.primer_apellido = self.primer_apellido.strip()
+        self.curp = self.curp.strip().upper()
+        self.rfc = self.rfc.strip().upper()
+        self.tipo_personal = self.tipo_personal.strip().upper()
+        if self.tipo_personal not in TIPOS_PERSONAL:
+            raise ValueError(f"Tipo de personal inválido. Opciones: {', '.join(TIPOS_PERSONAL)}")
+        if not self.nombre or not self.primer_apellido:
+            raise ValueError("Nombre y primer apellido son obligatorios.")
+        if max(len(self.nombre), len(self.primer_apellido), len(self.segundo_apellido or "")) > 150:
+            raise ValueError("Los nombres y apellidos no pueden exceder 150 caracteres.")
+        if len(self.curp) != 18 or not self.curp.isalnum():
+            raise ValueError("La CURP debe tener exactamente 18 caracteres alfanuméricos.")
+        if len(self.rfc) not in (12, 13) or not self.rfc.isalnum():
+            raise ValueError("El RFC debe tener 12 o 13 caracteres alfanuméricos.")
+        for campo in CAMPOS_URL:
+            if len(getattr(self, campo) or "") > 255:
+                raise ValueError(f"La ruta del documento ({campo}) excede 255 caracteres.")
+
+
+class PersonalModel(BaseModel):
+    _EDITABLES = ("tipo_personal", "nombre", "primer_apellido", "segundo_apellido", "curp", "rfc", *CAMPOS_URL)
+
+    def _verificar_duplicados(self, p: Personal) -> None:
+        fila = self._fetch_one(
+            "SELECT curp FROM ipr.personal WHERE (curp = %s OR rfc = %s) "
+            "AND id_personal IS DISTINCT FROM %s", (p.curp, p.rfc, p.id_personal))
+        if fila:
+            raise ValueError(f"Ya existe personal registrado con esa {'CURP' if fila['curp'] == p.curp else 'RFC'}.")
+
+    def crear(self, p: Personal, id_usuario: int | None = None) -> int:
+        if not self._sin_usuarios():  # excepción solo para el arranque del sistema
+            self._exigir_usuario_activo(id_usuario)
+        p.validar()
+        self._verificar_duplicados(p)
+        cols = ", ".join(self._EDITABLES)
+        marcas = ", ".join(f"%({c})s" for c in self._EDITABLES)
+        return self._fetch_one(f"INSERT INTO ipr.personal ({cols}) VALUES ({marcas}) RETURNING id_personal",
+                               asdict(p))["id_personal"]
+
+    def actualizar(self, p: Personal, id_usuario: int) -> bool:
+        self._exigir_usuario_activo(id_usuario)
+        if p.id_personal is None:
+            raise ValueError("Falta id_personal.")
+        p.validar()
+        self._verificar_duplicados(p)
+        sets = ", ".join(f"{c} = %({c})s" for c in self._EDITABLES)
+        return self._execute(f"UPDATE ipr.personal SET {sets} WHERE id_personal = %(id_personal)s", asdict(p)) > 0
+
+    def cambiar_estatus(self, id_personal: int, activo: bool, id_usuario: int) -> bool:
+        self._exigir_usuario_activo(id_usuario)
+        if not activo:
+            cuenta = self._fetch_one("SELECT id_usuario FROM ipr.usuarios WHERE id_personal = %s", (id_personal,))
+            if cuenta:
+                if cuenta["id_usuario"] == id_usuario:
+                    raise ValueError("No puede desactivarse a sí mismo.")
+                if self._es_ultimo_admin_activo(cuenta["id_usuario"]):
+                    raise ValueError("Es el único ADMINISTRADOR activo: el sistema no puede quedarse sin uno.")
+        return self._execute("UPDATE ipr.personal SET estatus = %s WHERE id_personal = %s",
+                             (activo, id_personal)) > 0
+
+    def obtener(self, id_personal: int):
+        return self._fetch_one("SELECT * FROM ipr.personal WHERE id_personal = %s", (id_personal,))
+
+    def listar(self, tipo: str | None = None, solo_activos: bool = True, texto: str = ""):
+        sql = ("SELECT p.*, u.username, u.rol FROM ipr.personal p "
+               "LEFT JOIN ipr.usuarios u USING (id_personal) WHERE TRUE")
+        params: list = []
+        if solo_activos:
+            sql += " AND p.estatus = true"
+        if tipo:
+            sql += " AND p.tipo_personal = %s"
+            params.append(tipo)
+        if texto:
+            sql += (" AND (p.nombre || ' ' || p.primer_apellido || ' ' || COALESCE(p.segundo_apellido,'') ILIKE %s"
+                    " OR p.curp ILIKE %s OR p.rfc ILIKE %s)")
+            params += [f"%{texto}%"] * 3
+        return self._fetch_all(sql + " ORDER BY p.primer_apellido, p.nombre", params)
+
+    def contar_asignaciones(self, id_personal: int) -> int:
+        return self._fetch_one("SELECT count(*) AS n FROM ipr.asignaciones_clase WHERE id_docente = %s",
+                               (id_personal,))["n"]
