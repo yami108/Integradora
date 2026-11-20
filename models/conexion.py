@@ -55,7 +55,7 @@ class Conexion:
         Conexion._instancia = None
 
 
-class BaseModel:
+class Basemodel:
     """Utilidades comunes para todos los modelos."""
 
     ESQUEMA = "ipr"

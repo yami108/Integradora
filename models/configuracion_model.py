@@ -1,9 +1,9 @@
 from decimal import Decimal, InvalidOperation
 
-from model.conexion import BaseModel
+from models.conexion import Basemodel
 
 
-class ConfiguracionModel(BaseModel):
+class Configuracionmodel(Basemodel):
     """Parámetros del sistema en ipr.configuracion. La validación vive aquí (regla de negocio)."""
 
     RECARGO_DIARIO = "RECARGO_DIARIO"

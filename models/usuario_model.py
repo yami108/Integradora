@@ -3,7 +3,7 @@ import hmac
 import os
 import re
 
-from model.conexion import BaseModel
+from models.conexion import Basemodel
 
 ROLES = ("ADMINISTRADOR", "SECRETARIA")
 _PATRON_USERNAME = re.compile(r"^[A-Za-z0-9._-]{4,50}$")
@@ -29,7 +29,7 @@ class Seguridad:
             return False
 
 
-class UsuarioModel(BaseModel):
+class Usuariomodel(Basemodel):
 
     @staticmethod
     def _validar_password(password: str) -> None:

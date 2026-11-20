@@ -1,7 +1,7 @@
 from dataclasses import dataclass, asdict
 from typing import Optional
 
-from model.conexion import BaseModel
+from models.conexion import Basemodel
 
 TIPOS_PERSONAL = ("DOCENTE", "ADMINISTRATIVO", "SECRETARIA", "DIRECTIVO")
 CAMPOS_URL = ("curriculum_url", "acta_nacimiento_url", "ine_url", "titulo_url",
@@ -48,7 +48,7 @@ class Personal:
                 raise ValueError(f"La ruta del documento ({campo}) excede 255 caracteres.")
 
 
-class PersonalModel(BaseModel):
+class Personalmodel(Basemodel):
     _EDITABLES = ("tipo_personal", "nombre", "primer_apellido", "segundo_apellido", "curp", "rfc", *CAMPOS_URL)
 
     def _verificar_duplicados(self, p: Personal) -> None:

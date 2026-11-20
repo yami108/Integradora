@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, ROUND_HALF_UP
 
-from model.conexion import BaseModel
-from model.configuracion_model import ConfiguracionModel
+from models.conexion import Basemodel
+from models.configuracion_model import Configuracionmodel
 
 CENT = Decimal("0.01")
 
@@ -50,12 +50,12 @@ class CalculadoraRecargo:
         return CalculoPago(base, dias, recargo, base + recargo, topado)
 
 
-class PagoModel(BaseModel):
+class Pagomodel(Basemodel):
     CLAVE_MENSUALIDAD = "M"
 
-    def __init__(self, db=None, config: ConfiguracionModel | None = None):
+    def __init__(self, db=None, config: Configuracionmodel | None = None):
         super().__init__(db)
-        self._config = config or ConfiguracionModel(db)
+        self._config = config or Configuracionmodel(db)
 
     def _calculadora(self) -> CalculadoraRecargo:
         # Se lee en cada cálculo: si el Administrador cambia la tarifa, aplica de inmediato.

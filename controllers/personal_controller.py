@@ -1,5 +1,5 @@
 from controllers.base_controller import BaseController, manejar_errores
-from model.personal_model import Personal, TIPOS_PERSONAL
+from models.personal_model import Personal, TIPOS_PERSONAL
 from views.personal_view import PersonalFormView
 
 

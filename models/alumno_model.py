@@ -1,12 +1,12 @@
 from datetime import date, timedelta
 
-from model.conexion import BaseModel
+from models.conexion import Basemodel
 
 ESTATUS = ("ACTIVO", "BAJA", "EGRESADO")
 GENEROS = ("MASCULINO", "FEMENINO", "OTRO")
 
 
-class AlumnoModel(BaseModel):
+class Alumnomodel(Basemodel):
     _COLS = ("id_grupo", "matricula", "nombre", "primer_apellido", "segundo_apellido", "genero",
              "curp", "fecha_nacimiento", "pais_nacimiento", "entidad_nacimiento",
              "pais_procedencia", "necesidad_educativa_especial", "presenta_antecedente_academico", "fecha_inscripcion")

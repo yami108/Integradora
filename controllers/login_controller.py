@@ -1,7 +1,7 @@
 import time
 
 from controllers.base_controller import BaseController
-from model.conexion import ErrorBaseDatos
+from models.conexion import ErrorBaseDatos
 
 
 class LoginController(BaseController):

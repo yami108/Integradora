@@ -1,7 +1,7 @@
 from decimal import Decimal, InvalidOperation
 
 from controllers.base_controller import BaseController, manejar_errores
-from model.pago_model import PagoModel
+from models.pago_model import Pagomodel
 from views.pagos_view import ConfigTarifasView, dinero
 
 
@@ -46,7 +46,7 @@ class PagoController(BaseController):
     # ---------- cálculo en vivo ----------
     def _entrada_pago(self):
         d = self.view.datos_formulario()
-        es_mensualidad = d["clave"] == PagoModel.CLAVE_MENSUALIDAD
+        es_mensualidad = d["clave"] == Pagomodel.CLAVE_MENSUALIDAD
         self.view.habilitar_periodo(es_mensualidad)
         return d, (d["mes"] if es_mensualidad else None), (d["ano"] if es_mensualidad else None)
 

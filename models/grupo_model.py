@@ -1,12 +1,12 @@
 from datetime import date
 
-from model.conexion import BaseModel
+from models.conexion import Basemodel
 
 MODALIDADES = ("SEMESTRAL", "CUATRIMESTRAL")
 TURNOS = ("MATUTINO", "VESPERTINO", "SABATINO")
 
 
-class GrupoModel(BaseModel):
+class Grupomodel(Basemodel):
     _COLS = ("clave_institucion", "clave_carrera", "cct", "nivel_educativo", "numero_acuerdo_rvoe",
              "fecha_acuerdo_rvoe", "modalidad_educativa", "grado_grupo", "turno",
              "anio_escolar", "ciclo_escolar")

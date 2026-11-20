@@ -1,7 +1,7 @@
-from model.conexion import BaseModel
+from models.conexion import Basemodel
 
 
-class MateriaModel(BaseModel):
+class Materiamodel(Basemodel):
     """Catálogo de materias. Consultar y modificar: ADMINISTRADOR y SECRETARIA."""
 
     @staticmethod

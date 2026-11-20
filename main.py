@@ -9,16 +9,16 @@ from controllers.reporte_controller import ReporteController
 from controllers.personal_controller import PersonalController
 from controllers.usuario_controller import UsuarioController
 from controllers.sesion import Sesion
-from model.alumno_model import AlumnoModel
-from model.asignacion_model import AsignacionModel
-from model.configuracion_model import ConfiguracionModel
-from model.grupo_model import GrupoModel
-from model.materia_model import MateriaModel
-from model.conexion import Conexion, ErrorBaseDatos
-from model.pago_model import PagoModel
-from model.reporte_model import ReporteModel
-from model.personal_model import PersonalModel, TIPOS_PERSONAL
-from model.usuario_model import UsuarioModel
+from models.alumno_model import Alumnomodel
+from models.asignacion_model import Asignacionmodel
+from models.configuracion_model import Configuracionmodel
+from models.grupo_model import Grupomodel
+from models.materia_model import Materiamodel
+from models.conexion import Conexion, ErrorBaseDatos
+from models.pago_model import Pagomodel
+from models.reporte_model import Reportemodel
+from models.personal_model import Personalmodel, TIPOS_PERSONAL
+from models.usuario_model import Usuariomodel
 from views.alumnos_view import AlumnosView
 from views.asignaciones_view import AsignacionesView
 from views.dashboard_view import DashboardView
@@ -37,16 +37,16 @@ class App(tk.Tk):
         self.title("IPR Durango - Control escolar y financiero")
         ttk.Style(self).theme_use("clam")
         self.sesion = Sesion()
-        config = ConfiguracionModel()
-        self.usuario_model = UsuarioModel()
-        self.alumno_model = AlumnoModel()
+        config = Configuracionmodel()
+        self.usuario_model = Usuariomodel()
+        self.alumno_model = Alumnomodel()
         self.config_model = config
-        self.pago_model = PagoModel(config=config)
-        self.personal_model = PersonalModel()
-        self.grupo_model = GrupoModel()
-        self.materia_model = MateriaModel()
-        self.asignacion_model = AsignacionModel()
-        self.reporte_model = ReporteModel(config=config)
+        self.pago_model = Pagomodel(config=config)
+        self.personal_model = Personalmodel()
+        self.grupo_model = Grupomodel()
+        self.materia_model = Materiamodel()
+        self.asignacion_model = Asignacionmodel()
+        self.reporte_model = Reportemodel(config=config)
         self._vista = None
         self._controlador = None  # evita que el recolector libere el controlador activo
         self.mostrar_login()

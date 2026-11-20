@@ -1,7 +1,7 @@
 from datetime import date
 
 from controllers.base_controller import BaseController, manejar_errores, parsear_fecha
-from model.reporte_model import ReporteModel
+from models.reporte_model import Reportemodel
 from views.pagos_view import MESES
 
 
@@ -60,12 +60,12 @@ class ReporteController(BaseController):
         desde, hasta = date(f["ano_desde"], f["mes_desde"], 1), date(f["ano_hasta"], f["mes_hasta"], 1)
         id_grupo = self._grupos[f["indice_grupo"]]["id_grupo"] if f["indice_grupo"] is not None else None
         filas = self.reporte_model.adeudos(id_grupo, desde, hasta, corte, self.sesion.id_usuario)
-        alumnos = ReporteModel.agrupar_por_alumno(filas)
-        grupos = ReporteModel.resumen_por_grupo(filas)
-        totales = ReporteModel.totales_adeudo(filas)
+        alumnos = Reportemodel.agrupar_por_alumno(filas)
+        grupos = Reportemodel.resumen_por_grupo(filas)
+        totales = Reportemodel.totales_adeudo(filas)
 
         mora = self.reporte_model.parametros_mora()
-        hasta_ef = min(hasta, ReporteModel.ultimo_mes_vencido(corte, mora["dia_limite"]))
+        hasta_ef = min(hasta, Reportemodel.ultimo_mes_vencido(corte, mora["dia_limite"]))
         filtros = [
             ("Grupo", self._etiquetas_grupo[f["indice_grupo"]] if id_grupo else "Todos los grupos"),
             ("Periodo solicitado", f"{self._mes(desde)} a {self._mes(hasta)}"),

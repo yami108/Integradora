@@ -3,9 +3,9 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from model.conexion import BaseModel
-from model.configuracion_model import ConfiguracionModel
-from model.pago_model import CalculadoraRecargo, PagoModel
+from models.conexion import Basemodel
+from models.configuracion_model import Configuracionmodel
+from models.pago_model import CalculadoraRecargo, Pagomodel
 
 CERO = Decimal("0.00")
 
@@ -26,10 +26,10 @@ class FilaAdeudo:
     total: Decimal
 
 
-class ReporteModel(BaseModel):
-    def __init__(self, db=None, config: ConfiguracionModel | None = None):
+class Reportemodel(Basemodel):
+    def __init__(self, db=None, config: Configuracionmodel | None = None):
         super().__init__(db)
-        self._config = config or ConfiguracionModel(db)
+        self._config = config or Configuracionmodel(db)
 
     def periodo_cobro(self) -> tuple[date, date]:
         return self._config.periodo_cobro()
@@ -53,7 +53,7 @@ class ReporteModel(BaseModel):
 
     def _monto_mensualidad(self) -> Decimal:
         fila = self._fetch_one("SELECT monto_base FROM ipr.catalogo_pagos WHERE clave_concepto = %s",
-                               (PagoModel.CLAVE_MENSUALIDAD,))
+                               (Pagomodel.CLAVE_MENSUALIDAD,))
         if not fila or fila["monto_base"] <= 0:
             raise ValueError("La mensualidad no tiene monto configurado (el Administrador debe asignarlo).")
         return fila["monto_base"]
@@ -85,7 +85,7 @@ class ReporteModel(BaseModel):
             "                  WHERE p.id_alumno = a.id_alumno AND c.clave_concepto = %(clave)s "
             "                    AND p.estatus_pago = 'PAGADO' AND p.mes_pagado = m.mes AND p.ano_pagado = m.ano "
             "                    AND p.fecha_pago < %(corte_fin)s)")
-        params = {"desde": desde, "hasta": hasta_efectivo, "clave": PagoModel.CLAVE_MENSUALIDAD,
+        params = {"desde": desde, "hasta": hasta_efectivo, "clave": Pagomodel.CLAVE_MENSUALIDAD,
                   "corte_fin": fecha_corte + timedelta(days=1)}
         if id_grupo:
             sql += " AND a.id_grupo = %(id_grupo)s"

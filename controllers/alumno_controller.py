@@ -1,7 +1,7 @@
 from datetime import date
 
 from controllers.base_controller import BaseController, manejar_errores, parsear_fecha
-from model.grupo_model import MODALIDADES, TURNOS
+from models.grupo_model import MODALIDADES, TURNOS
 from views.alumnos_view import AlumnoFormView, GrupoFormView
 
 

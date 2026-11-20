@@ -1,7 +1,7 @@
-from model.conexion import BaseModel
+from models.conexion import Basemodel
 
 
-class AsignacionModel(BaseModel):
+class Asignacionmodel(Basemodel):
     """Asignación de materia + docente a un grupo. Consultar y modificar: ADMINISTRADOR y SECRETARIA."""
 
     _SELECT = (

@@ -1,5 +1,5 @@
 from controllers.base_controller import BaseController, manejar_errores
-from model.usuario_model import ROLES
+from models.usuario_model import ROLES
 from views.usuarios_view import UsuarioFormView
 
 

@@ -1,6 +1,6 @@
 import functools
 
-from model.conexion import ErrorBaseDatos
+from models.conexion import ErrorBaseDatos
 
 
 def manejar_errores(metodo):
