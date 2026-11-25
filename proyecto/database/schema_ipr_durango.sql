@@ -218,3 +218,17 @@ WHERE fecha_inscripcion IS NULL;
 
 ALTER TABLE ipr.alumnos ALTER COLUMN fecha_inscripcion SET DEFAULT CURRENT_DATE;
 ALTER TABLE ipr.alumnos ALTER COLUMN fecha_inscripcion SET NOT NULL;
+
+INSERT INTO ipr.catalogo_pagos (clave_concepto, nombre_concepto, monto_base) VALUES
+('I',        'Inscripción', 3000.00),
+('M',        'Mensualidad', 1000.00),
+('ES',       'Examen Semestral', 550.00),
+('EP',       'Examen Profesional', 1550.00),
+('EX',       'Examen Extraordinario', 500.00),
+('PT',       'Papelería Final', 2500.00),
+('SS',       'Servicio Social', 1500.00),
+('PP',       'Prácticas Profesionales', 2500.00),
+('C',        'Constancias', 200.00),
+('TE',       'Título Electrónico', 6000.00),
+('CR',       'Credenciales', 2500.00),
+('UNIFORME', 'Uniforme Escolar', 1200.00);

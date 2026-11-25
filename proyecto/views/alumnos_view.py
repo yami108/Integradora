@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from views.mensajes import MensajesMixin
+from views.theme import encabezado_modulo
 
 TODOS = "(Todos)"
 ENTIDADES = ("AGUASCALIENTES", "BAJA CALIFORNIA", "BAJA CALIFORNIA SUR", "CAMPECHE", "CHIAPAS", "CHIHUAHUA",
@@ -15,12 +16,8 @@ class AlumnosView(ttk.Frame, MensajesMixin):
     def __init__(self, parent):
         super().__init__(parent, padding=10)
         self.var_busqueda = tk.StringVar()
-        barra = ttk.Frame(self)
-        barra.pack(fill="x")
-        self.btn_volver = ttk.Button(barra, text="← Menú")
-        self.btn_volver.pack(side="left")
-        ttk.Label(barra, text="Alumnos", font=("Segoe UI", 15, "bold")).pack(side="left", padx=12)
-        self.btn_grupo = ttk.Button(barra, text="Nuevo grupo (Admin)")
+        enc = encabezado_modulo(self, "Alumnos", "Alta, edición y estatus de alumnos, enlazados a su grupo y fecha de inscripción")
+        self.btn_grupo = ttk.Button(enc.acciones, text="Nuevo grupo (Admin)", style="Dark.TButton")
         self.btn_grupo.pack(side="right")
 
         filtros = ttk.Frame(self)
@@ -34,7 +31,7 @@ class AlumnosView(ttk.Frame, MensajesMixin):
                                           values=["ACTIVO", "BAJA", "EGRESADO", TODOS])
         self.combo_estatus.current(0)
         self.combo_estatus.pack(side="left")
-        self.btn_buscar = ttk.Button(filtros, text="Buscar")
+        self.btn_buscar = ttk.Button(filtros, text="Buscar", style="Primary.TButton")
         self.btn_buscar.pack(side="left", padx=6)
 
         cols = ("matricula", "nombre", "grupo", "turno", "curp", "inscripcion", "estatus")
@@ -51,7 +48,7 @@ class AlumnosView(ttk.Frame, MensajesMixin):
 
         acciones = ttk.Frame(self)
         acciones.pack(fill="x", pady=(6, 0))
-        self.btn_nuevo = ttk.Button(acciones, text="Nuevo alumno")
+        self.btn_nuevo = ttk.Button(acciones, text="Nuevo alumno", style="Primary.TButton")
         self.btn_editar = ttk.Button(acciones, text="Editar / cambiar de grupo")
         self.mb_estatus = ttk.Menubutton(acciones, text="Cambiar estatus ▾")
         self.menu_estatus = tk.Menu(self.mb_estatus, tearoff=0)
@@ -60,7 +57,6 @@ class AlumnosView(ttk.Frame, MensajesMixin):
             b.pack(side="left", padx=(0, 6))
 
     def vincular(self, ctrl):
-        self.btn_volver.configure(command=ctrl.volver)
         self.btn_grupo.configure(command=ctrl.nuevo_grupo)
         self.btn_buscar.configure(command=ctrl.buscar)
         self.entry_busqueda.bind("<Return>", lambda e: ctrl.buscar())
@@ -157,7 +153,7 @@ class AlumnoFormView(tk.Toplevel, MensajesMixin):
             row=7, column=2, columnspan=2, sticky="w", pady=(8, 0))
         pie = ttk.Frame(marco)
         pie.grid(row=8, column=0, columnspan=4, sticky="e", pady=(14, 0))
-        self.btn_guardar = ttk.Button(pie, text="Guardar")
+        self.btn_guardar = ttk.Button(pie, text="Guardar", style="Primary.TButton")
         self.btn_cancelar = ttk.Button(pie, text="Cancelar")
         self.btn_guardar.pack(side="left", padx=(0, 6))
         self.btn_cancelar.pack(side="left")
@@ -227,7 +223,7 @@ class GrupoFormView(tk.Toplevel, MensajesMixin):
             ttk.Entry(marco, textvariable=self._v[clave], width=28).grid(row=fila, column=col + 1, sticky="w")
         pie = ttk.Frame(marco)
         pie.grid(row=10, column=0, columnspan=4, sticky="e", pady=(14, 0))
-        self.btn_guardar = ttk.Button(pie, text="Crear grupo")
+        self.btn_guardar = ttk.Button(pie, text="Crear grupo", style="Primary.TButton")
         self.btn_cancelar = ttk.Button(pie, text="Cancelar")
         self.btn_guardar.pack(side="left", padx=(0, 6))
         self.btn_cancelar.pack(side="left")

@@ -3,6 +3,7 @@ from datetime import date
 from tkinter import filedialog, ttk
 
 from views.mensajes import MensajesMixin
+from views.theme import encabezado_modulo
 from views.pagos_view import MESES, dinero
 
 TODOS = "(Todos)"
@@ -23,11 +24,7 @@ class ReportesView(ttk.Frame, MensajesMixin):
         self.var_corte_adeudos = tk.StringVar()
         self.var_desde = tk.StringVar()
         self.var_hasta = tk.StringVar()
-        barra = ttk.Frame(self)
-        barra.pack(fill="x")
-        self.btn_volver = ttk.Button(barra, text="← Menú")
-        self.btn_volver.pack(side="left")
-        ttk.Label(barra, text="Reportes de pagos", font=("Segoe UI", 15, "bold")).pack(side="left", padx=12)
+        enc = encabezado_modulo(self, "Reportes de pagos", "Adeudos de mensualidades y corte de caja, con exportación a PDF")
         self.notebook = ttk.Notebook(self)
         self.notebook.pack(fill="both", expand=True, pady=(8, 0))
         self._construir_adeudos()
@@ -59,9 +56,9 @@ class ReportesView(ttk.Frame, MensajesMixin):
         self.spin_ano_hasta.pack(side="left", padx=(4, 0))
         ttk.Label(f, text="Fecha de corte").grid(row=0, column=3, sticky="w")
         ttk.Entry(f, textvariable=self.var_corte_adeudos, width=12).grid(row=1, column=3, padx=(0, 10))
-        self.btn_generar_adeudos = ttk.Button(f, text="Generar")
+        self.btn_generar_adeudos = ttk.Button(f, text="Generar", style="Primary.TButton")
         self.btn_generar_adeudos.grid(row=1, column=4, padx=(0, 6))
-        self.btn_exportar_adeudos = ttk.Button(f, text="Exportar PDF")
+        self.btn_exportar_adeudos = ttk.Button(f, text="Exportar PDF", style="Primary.TButton")
         self.btn_exportar_adeudos.grid(row=1, column=5)
         ttk.Label(tab, text="Solo cuentan meses con vencimiento ya pasado a la fecha de corte; "
                             "el recargo se calcula a esa fecha.", foreground="#555555").pack(anchor="w", pady=(4, 0))
@@ -102,9 +99,9 @@ class ReportesView(ttk.Frame, MensajesMixin):
         self.combo_usuario = ttk.Combobox(f, state="readonly", width=24, values=[TODOS])
         self.combo_usuario.current(0)
         self.combo_usuario.grid(row=1, column=2, padx=(0, 10))
-        self.btn_generar_corte = ttk.Button(f, text="Generar corte")
+        self.btn_generar_corte = ttk.Button(f, text="Generar corte", style="Primary.TButton")
         self.btn_generar_corte.grid(row=1, column=3, padx=(0, 6))
-        self.btn_exportar_corte = ttk.Button(f, text="Exportar PDF")
+        self.btn_exportar_corte = ttk.Button(f, text="Exportar PDF", style="Primary.TButton")
         self.btn_exportar_corte.grid(row=1, column=4)
 
         res = ttk.Frame(tab)
@@ -136,7 +133,6 @@ class ReportesView(ttk.Frame, MensajesMixin):
 
     # ---------- enlace ----------
     def vincular(self, ctrl):
-        self.btn_volver.configure(command=ctrl.volver)
         self.btn_generar_adeudos.configure(command=ctrl.generar_adeudos)
         self.btn_exportar_adeudos.configure(command=ctrl.exportar_adeudos)
         self.btn_generar_corte.configure(command=ctrl.generar_corte)

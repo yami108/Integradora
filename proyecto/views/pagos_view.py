@@ -3,6 +3,7 @@ from datetime import date
 from tkinter import ttk, simpledialog
 
 from views.mensajes import MensajesMixin
+from views.theme import encabezado_modulo
 
 MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto",
          "Septiembre", "Octubre", "Noviembre", "Diciembre"]
@@ -25,12 +26,8 @@ class PagosView(ttk.Frame, MensajesMixin):
 
     # ---------- construcción ----------
     def _construir(self):
-        barra = ttk.Frame(self)
-        barra.pack(fill="x")
-        self.btn_volver = ttk.Button(barra, text="← Menú")
-        self.btn_volver.pack(side="left")
-        ttk.Label(barra, text="Pagos", font=("Segoe UI", 15, "bold")).pack(side="left", padx=12)
-        self.btn_config = ttk.Button(barra, text="Configurar tarifas (Admin)")
+        enc = encabezado_modulo(self, "Pagos", "Cobro de mensualidades y demás conceptos, con recargo por mora calculado automáticamente")
+        self.btn_config = ttk.Button(enc.acciones, text="Configurar tarifas (Admin)", style="Dark.TButton")
         self.btn_config.pack(side="right")
 
         # 1. Alumno
@@ -40,7 +37,7 @@ class PagosView(ttk.Frame, MensajesMixin):
         fila.pack(fill="x")
         self.entry_busqueda = ttk.Entry(fila, textvariable=self.var_busqueda)
         self.entry_busqueda.pack(side="left", fill="x", expand=True)
-        self.btn_buscar = ttk.Button(fila, text="Buscar")
+        self.btn_buscar = ttk.Button(fila, text="Buscar", style="Primary.TButton")
         self.btn_buscar.pack(side="left", padx=(6, 0))
         cols = ("matricula", "nombre", "grupo", "turno")
         self.tree_alumnos = ttk.Treeview(f1, columns=cols, show="headings", height=5, selectmode="browse")
@@ -75,7 +72,7 @@ class PagosView(ttk.Frame, MensajesMixin):
             ttk.Label(res, textvariable=var, font=("Segoe UI", 11, "bold")).grid(row=0, column=i * 2 + 1, padx=(0, 18))
         self.lbl_aviso = ttk.Label(f2, textvariable=self.var_aviso, wraplength=800)
         self.lbl_aviso.grid(row=3, column=0, columnspan=4, sticky="w", pady=(4, 0))
-        self.btn_registrar = ttk.Button(f2, text="Registrar pago")
+        self.btn_registrar = ttk.Button(f2, text="Registrar pago", style="Primary.TButton")
         self.btn_registrar.grid(row=4, column=0, sticky="w", pady=(8, 0))
 
         # 3. Historial
@@ -89,7 +86,7 @@ class PagosView(ttk.Frame, MensajesMixin):
             self.tree_pagos.column(c, width=w, anchor="w")
         self.tree_pagos.tag_configure("cancelado", foreground="#888888")
         self.tree_pagos.pack(fill="both", expand=True)
-        self.btn_cancelar = ttk.Button(f3, text="Cancelar pago seleccionado")
+        self.btn_cancelar = ttk.Button(f3, text="Cancelar pago seleccionado", style="Danger.TButton")
         self.btn_cancelar.pack(anchor="e", pady=(6, 0))
 
     # ---------- enlace con el controlador ----------
@@ -104,7 +101,6 @@ class PagosView(ttk.Frame, MensajesMixin):
         self.btn_registrar.configure(command=ctrl.registrar_pago)
         self.btn_cancelar.configure(command=ctrl.cancelar_pago)
         self.btn_config.configure(command=ctrl.abrir_configuracion)
-        self.btn_volver.configure(command=ctrl.volver)
 
     def set_permisos(self, es_admin: bool):
         estado = "normal" if es_admin else "disabled"

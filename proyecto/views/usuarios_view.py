@@ -2,16 +2,13 @@ import tkinter as tk
 from tkinter import ttk, simpledialog
 
 from views.mensajes import MensajesMixin
+from views.theme import encabezado_modulo
 
 
 class UsuariosView(ttk.Frame, MensajesMixin):
     def __init__(self, parent):
         super().__init__(parent, padding=10)
-        barra = ttk.Frame(self)
-        barra.pack(fill="x")
-        self.btn_volver = ttk.Button(barra, text="← Menú")
-        self.btn_volver.pack(side="left")
-        ttk.Label(barra, text="Cuentas de usuario", font=("Segoe UI", 15, "bold")).pack(side="left", padx=12)
+        enc = encabezado_modulo(self, "Cuentas de usuario", "Cuentas de acceso al sistema (exclusivo del Administrador)")
 
         cols = ("usuario", "persona", "tipo", "rol", "estatus")
         self.tree = ttk.Treeview(self, columns=cols, show="headings", selectmode="browse")
@@ -24,7 +21,7 @@ class UsuariosView(ttk.Frame, MensajesMixin):
 
         acciones = ttk.Frame(self)
         acciones.pack(fill="x")
-        self.btn_nueva = ttk.Button(acciones, text="Nueva cuenta")
+        self.btn_nueva = ttk.Button(acciones, text="Nueva cuenta", style="Primary.TButton")
         self.btn_rol = ttk.Button(acciones, text="Cambiar rol")
         self.btn_password = ttk.Button(acciones, text="Restablecer contraseña")
         self.btn_estatus = ttk.Button(acciones, text="Activar / Desactivar")
@@ -32,7 +29,6 @@ class UsuariosView(ttk.Frame, MensajesMixin):
             b.pack(side="left", padx=(0, 6))
 
     def vincular(self, ctrl):
-        self.btn_volver.configure(command=ctrl.volver)
         self.btn_nueva.configure(command=ctrl.nueva_cuenta)
         self.btn_rol.configure(command=ctrl.cambiar_rol)
         self.btn_password.configure(command=ctrl.restablecer_password)
@@ -87,7 +83,7 @@ class UsuarioFormView(tk.Toplevel, MensajesMixin):
         self.combo_rol.grid(row=5, column=1, sticky="w", pady=3)
         pie = ttk.Frame(marco)
         pie.grid(row=6, column=0, columnspan=2, sticky="e", pady=(12, 0))
-        self.btn_guardar = ttk.Button(pie, text="Crear cuenta")
+        self.btn_guardar = ttk.Button(pie, text="Crear cuenta", style="Primary.TButton")
         self.btn_cancelar = ttk.Button(pie, text="Cancelar")
         self.btn_guardar.pack(side="left", padx=(0, 6))
         self.btn_cancelar.pack(side="left")

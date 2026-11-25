@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import ttk, simpledialog
 
 from views.mensajes import MensajesMixin
+from views.theme import encabezado_modulo
 
 TODOS = "(Todos)"
 
@@ -11,11 +12,7 @@ class AsignacionesView(ttk.Frame, MensajesMixin):
 
     def __init__(self, parent):
         super().__init__(parent, padding=10)
-        barra = ttk.Frame(self)
-        barra.pack(fill="x")
-        self.btn_volver = ttk.Button(barra, text="← Menú")
-        self.btn_volver.pack(side="left")
-        ttk.Label(barra, text="Materias y asignaciones de clase", font=("Segoe UI", 15, "bold")).pack(side="left", padx=12)
+        enc = encabezado_modulo(self, "Materias y asignaciones de clase", "Catálogo de materias y asignación de docentes a grupos")
 
         self.notebook = ttk.Notebook(self)
         self.notebook.pack(fill="both", expand=True, pady=(8, 0))
@@ -48,9 +45,9 @@ class AsignacionesView(ttk.Frame, MensajesMixin):
         self.lbl_total.pack(anchor="w", pady=(4, 0))
         acciones = ttk.Frame(tab)
         acciones.pack(fill="x", pady=(6, 0))
-        self.btn_nueva = ttk.Button(acciones, text="Nueva asignación")
+        self.btn_nueva = ttk.Button(acciones, text="Nueva asignación", style="Primary.TButton")
         self.btn_cambiar = ttk.Button(acciones, text="Cambiar docente")
-        self.btn_quitar = ttk.Button(acciones, text="Quitar asignación")
+        self.btn_quitar = ttk.Button(acciones, text="Quitar asignación", style="Danger.TButton")
         for b in (self.btn_nueva, self.btn_cambiar, self.btn_quitar):
             b.pack(side="left", padx=(0, 6))
 
@@ -67,15 +64,14 @@ class AsignacionesView(ttk.Frame, MensajesMixin):
         self.tree_mat.pack(fill="both", expand=True)
         acciones = ttk.Frame(tab)
         acciones.pack(fill="x", pady=(6, 0))
-        self.btn_mat_nueva = ttk.Button(acciones, text="Nueva materia")
+        self.btn_mat_nueva = ttk.Button(acciones, text="Nueva materia", style="Primary.TButton")
         self.btn_mat_renombrar = ttk.Button(acciones, text="Renombrar")
-        self.btn_mat_eliminar = ttk.Button(acciones, text="Eliminar")
+        self.btn_mat_eliminar = ttk.Button(acciones, text="Eliminar", style="Danger.TButton")
         for b in (self.btn_mat_nueva, self.btn_mat_renombrar, self.btn_mat_eliminar):
             b.pack(side="left", padx=(0, 6))
 
     # ---------- enlace ----------
     def vincular(self, ctrl):
-        self.btn_volver.configure(command=ctrl.volver)
         self.combo_grupo.bind("<<ComboboxSelected>>", lambda e: ctrl.buscar())
         self.combo_docente.bind("<<ComboboxSelected>>", lambda e: ctrl.buscar())
         self.btn_nueva.configure(command=ctrl.nueva_asignacion)
@@ -154,11 +150,11 @@ class AsignacionFormView(tk.Toplevel, MensajesMixin):
         self.combo_docente.grid(row=fila, column=1, pady=3)
         pie = ttk.Frame(marco)
         pie.grid(row=fila + 1, column=0, columnspan=2, sticky="e", pady=(12, 0))
-        self.btn_guardar = ttk.Button(pie, text="Guardar" if self.edicion else "Guardar y cerrar")
+        self.btn_guardar = ttk.Button(pie, text="Guardar" if self.edicion else "Guardar y cerrar", style="Primary.TButton")
         self.btn_guardar.pack(side="left", padx=(0, 6))
         self.btn_otra = None
         if not self.edicion:
-            self.btn_otra = ttk.Button(pie, text="Guardar y agregar otra")
+            self.btn_otra = ttk.Button(pie, text="Guardar y agregar otra", style="Dark.TButton")
             self.btn_otra.pack(side="left", padx=(0, 6))
         self.btn_cancelar = ttk.Button(pie, text="Cancelar")
         self.btn_cancelar.pack(side="left")
