@@ -1,0 +1,34 @@
+from controllers.base_controller import BaseController, manejar_errores
+
+
+class TarifasAdminController(BaseController):
+    def __init__(self, view, pago_model, sesion, on_volver):
+        super().__init__(view, sesion)
+        self.pago_model = pago_model
+        self.on_volver = on_volver
+
+    @manejar_errores
+    def iniciar(self):
+        self.sesion.requiere_admin("administrar tarifas y conceptos")
+        self.view.vincular(self)
+        self.refrescar()
+
+    def refrescar(self):
+        self.view.cargar_conceptos(self.pago_model.listar_conceptos())
+
+    @manejar_errores
+    def actualizar_tarifa(self):
+        self.sesion.requiere_admin("actualizar tarifas")
+        clave, monto = self.view.datos_edicion()
+        self.pago_model.actualizar_monto_concepto(clave, monto)
+        self.view.mostrar_info("Tarifa actualizada", f"Se actualizó el monto del concepto '{clave}'.")
+        self.refrescar()
+
+    @manejar_errores
+    def agregar_concepto(self):
+        self.sesion.requiere_admin("agregar conceptos de pago")
+        clave, nombre, monto = self.view.datos_nuevo()
+        self.pago_model.crear_concepto(clave, nombre, monto)
+        self.view.limpiar_nuevo()
+        self.view.mostrar_info("Concepto agregado", f"El concepto '{nombre}' quedó disponible en el catálogo.")
+        self.refrescar()
