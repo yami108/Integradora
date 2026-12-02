@@ -22,7 +22,7 @@ class Conexion:
             1, 5,
             dbname=os.getenv("IPR_DB_NAME", "IPR_durango"),
             user=os.getenv("IPR_DB_USER", "postgres"),
-            password=os.getenv("IPR_DB_PASSWORD", "1905"),
+            password=os.getenv("IPR_DB_PASSWORD", "Yami123"),
             host=os.getenv("IPR_DB_HOST", "localhost"),
             port=os.getenv("IPR_DB_PORT", "5432"),
         )

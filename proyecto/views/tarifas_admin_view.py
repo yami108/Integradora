@@ -3,11 +3,11 @@ from decimal import Decimal, InvalidOperation
 from tkinter import ttk
 
 from views.mensajes import MensajesMixin
-from views.theme import INK, MUTED, NAVY, WHITE, encabezado_modulo, fuente, tarjeta
+from views.theme import INK, MUTED, NAVY, PAGE, ROJO, WHITE, fuente, tarjeta, vincular_validacion
 
 
 class TarifasAdminView(ttk.Frame, MensajesMixin):
-    """Pantalla exclusiva del Administrador para gestionar el catálogo de conceptos de pago y tarifas."""
+    """CRUD completo del Administrador para gestionar el catálogo de conceptos de pago y tarifas."""
 
     def __init__(self, parent):
         super().__init__(parent, padding=6)
@@ -19,17 +19,14 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
         self.var_clave_edit = tk.StringVar()
         self.var_nombre_edit = tk.StringVar()
         self.var_monto_edit = tk.StringVar()
+        self._validadores: list[callable] = []
 
-        encabezado_modulo(self, "Tarifas y conceptos de pago",
-                          "Alta de nuevos conceptos y actualización de montos base en el catálogo institucional")
-
-        cuerpo = tk.Frame(self, bg=self.cget("bg") if "bg" in self.keys() else "#F1F5F9")
+        cuerpo = tk.Frame(self, bg=PAGE)
         cuerpo.pack(fill="both", expand=True)
         cuerpo.columnconfigure(0, weight=3)
         cuerpo.columnconfigure(1, weight=2)
         cuerpo.rowconfigure(0, weight=1)
 
-        # Tabla de catálogo
         card_izq = tarjeta(cuerpo, padx=14, pady=12)
         card_izq.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
         tk.Label(card_izq, text="Catálogo vigente de conceptos", font=fuente(10, "bold"),
@@ -45,40 +42,65 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
         self.tree.column("monto", width=130, anchor="e", stretch=False)
         self.tree.pack(fill="both", expand=True)
 
-        # Panel derecho: editar tarifa seleccionada + agregar concepto nuevo
-        col_der = tk.Frame(cuerpo, bg="#F1F5F9")
+        pie_izq = tk.Frame(card_izq, bg=WHITE)
+        pie_izq.pack(fill="x", pady=(8, 0))
+        self.btn_eliminar_concepto = ttk.Button(pie_izq, text="Eliminar concepto seleccionado", style="Danger.TButton")
+        self.btn_eliminar_concepto.pack(side="left")
+
+        col_der = tk.Frame(cuerpo, bg=PAGE)
         col_der.grid(row=0, column=1, sticky="nsew")
 
         card_edit = tarjeta(col_der, padx=14, pady=12)
         card_edit.pack(fill="x", pady=(0, 10))
         tk.Label(card_edit, text="Modificar tarifa seleccionada", font=fuente(10, "bold"),
-                 bg=WHITE, fg=NAVY).pack(anchor="w", pady=(0, 6))
+                 bg=WHITE, fg=NAVY).pack(anchor="w", pady=(0, 4))
         tk.Label(card_edit, text="Selecciona un concepto de la tabla para actualizar su monto.",
-                 font=fuente(8), bg=WHITE, fg=MUTED).pack(anchor="w", pady=(0, 8))
+                 font=fuente(8), bg=WHITE, fg=MUTED).pack(anchor="w", pady=(0, 6))
 
         tk.Label(card_edit, text="Concepto:", font=fuente(9, "bold"), bg=WHITE).pack(anchor="w")
-        ttk.Entry(card_edit, textvariable=self.var_nombre_edit, state="readonly").pack(fill="x", pady=(2, 8))
+        ttk.Entry(card_edit, textvariable=self.var_nombre_edit, state="readonly").pack(fill="x", pady=(2, 6))
 
         tk.Label(card_edit, text="Nuevo monto base ($):", font=fuente(9, "bold"), bg=WHITE).pack(anchor="w")
-        ttk.Entry(card_edit, textvariable=self.var_monto_edit).pack(fill="x", pady=(2, 10))
+        ent_me = ttk.Entry(card_edit, textvariable=self.var_monto_edit)
+        ent_me.pack(fill="x", pady=(2, 0))
+        err_me = tk.Label(card_edit, text="", font=fuente(8), bg=WHITE, fg=ROJO)
+        err_me.pack(anchor="w", pady=(0, 6))
+        self._validadores.append(vincular_validacion(ent_me, self.var_monto_edit, err_me, tipo="decimal", obligatorio=True))
 
         self.btn_guardar_tarifa = ttk.Button(card_edit, text="Guardar nuevo monto", style="Primary.TButton")
         self.btn_guardar_tarifa.pack(fill="x")
 
-        # Alta de concepto nuevo
         card_nuevo = tarjeta(col_der, padx=14, pady=12)
         card_nuevo.pack(fill="x")
         tk.Label(card_nuevo, text="Agregar nuevo concepto al catálogo", font=fuente(10, "bold"),
-                 bg=WHITE, fg=NAVY).pack(anchor="w", pady=(0, 8))
+                 bg=WHITE, fg=NAVY).pack(anchor="w", pady=(0, 6))
 
         tk.Label(card_nuevo, text="Clave corta (ej. CERT, EX2):", font=fuente(9, "bold"), bg=WHITE).pack(anchor="w")
-        ttk.Entry(card_nuevo, textvariable=self.var_clave_nueva).pack(fill="x", pady=(2, 8))
+        ent_cn = ttk.Entry(card_nuevo, textvariable=self.var_clave_nueva)
+        ent_cn.pack(fill="x", pady=(2, 0))
+        err_cn = tk.Label(card_nuevo, text="", font=fuente(8), bg=WHITE, fg=ROJO)
+        err_cn.pack(anchor="w", pady=(0, 4))
+        self._validadores.append(
+            vincular_validacion(ent_cn, self.var_clave_nueva, err_cn, tipo="alfanum", obligatorio=True, max_len=10)
+        )
 
         tk.Label(card_nuevo, text="Nombre del concepto:", font=fuente(9, "bold"), bg=WHITE).pack(anchor="w")
-        ttk.Entry(card_nuevo, textvariable=self.var_nombre_nuevo).pack(fill="x", pady=(2, 8))
+        ent_nn = ttk.Entry(card_nuevo, textvariable=self.var_nombre_nuevo)
+        ent_nn.pack(fill="x", pady=(2, 0))
+        err_nn = tk.Label(card_nuevo, text="", font=fuente(8), bg=WHITE, fg=ROJO)
+        err_nn.pack(anchor="w", pady=(0, 4))
+        self._validadores.append(
+            vincular_validacion(ent_nn, self.var_nombre_nuevo, err_nn, tipo="letras", obligatorio=True, max_len=100)
+        )
 
         tk.Label(card_nuevo, text="Monto base ($):", font=fuente(9, "bold"), bg=WHITE).pack(anchor="w")
-        ttk.Entry(card_nuevo, textvariable=self.var_monto_nuevo).pack(fill="x", pady=(2, 10))
+        ent_mn = ttk.Entry(card_nuevo, textvariable=self.var_monto_nuevo)
+        ent_mn.pack(fill="x", pady=(2, 0))
+        err_mn = tk.Label(card_nuevo, text="", font=fuente(8), bg=WHITE, fg=ROJO)
+        err_mn.pack(anchor="w", pady=(0, 6))
+        self._validadores.append(
+            vincular_validacion(ent_mn, self.var_monto_nuevo, err_mn, tipo="decimal", obligatorio=True)
+        )
 
         self.btn_agregar_concepto = ttk.Button(card_nuevo, text="Agregar concepto", style="Primary.TButton")
         self.btn_agregar_concepto.pack(fill="x")
@@ -87,6 +109,7 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._al_seleccionar())
         self.btn_guardar_tarifa.configure(command=ctrl.actualizar_tarifa)
         self.btn_agregar_concepto.configure(command=ctrl.agregar_concepto)
+        self.btn_eliminar_concepto.configure(command=ctrl.eliminar_concepto)
 
     def cargar_conceptos(self, conceptos: list[dict]):
         self._conceptos = {c["clave_concepto"]: c for c in conceptos}
@@ -107,10 +130,18 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
             self.var_nombre_edit.set(f"{c['clave_concepto']} - {c['nombre_concepto']}")
             self.var_monto_edit.set(f"{Decimal(c['monto_base']):.2f}")
 
+    def clave_seleccionada(self) -> str:
+        sel = self.tree.selection()
+        if not sel:
+            raise ValueError("Seleccione primero un concepto de la tabla.")
+        return sel[0]
+
     def datos_edicion(self) -> tuple[str, Decimal]:
         clave = self.var_clave_edit.get().strip()
         if not clave:
             raise ValueError("Seleccione primero un concepto de la tabla.")
+        if not self._validadores[0]():
+            raise ValueError("Corrige el monto marcado en rojo antes de guardar.")
         try:
             monto = Decimal(self.var_monto_edit.get().strip())
         except InvalidOperation:
@@ -118,6 +149,8 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
         return clave, monto
 
     def datos_nuevo(self) -> tuple[str, str, Decimal]:
+        if not all(fn() for fn in self._validadores[1:]):
+            raise ValueError("Corrige los campos marcados en rojo antes de agregar.")
         try:
             monto = Decimal(self.var_monto_nuevo.get().strip())
         except InvalidOperation:

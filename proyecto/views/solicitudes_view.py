@@ -3,7 +3,8 @@ from datetime import datetime, timedelta
 from tkinter import ttk, simpledialog
 
 from views.mensajes import MensajesMixin
-from views.theme import BORDER, INK, MUTED, NAVY, ORO, ROJO, VERDE, WHITE, encabezado_modulo, fuente, tarjeta
+from views.theme import (BORDER, INK, MUTED, NAVY, ROJO, VERDE, WHITE,
+                         encabezado_modulo, fuente, tarjeta, vincular_validacion)
 
 
 def _parsear_rango_horas(fecha_str: str, inicio_str: str, fin_str: str) -> tuple[datetime, datetime]:
@@ -28,7 +29,6 @@ def _parsear_rango_horas(fecha_str: str, inicio_str: str, fin_str: str) -> tuple
     ini = datetime(fecha_base.year, fecha_base.month, fecha_base.day, h_ini, m_ini)
     fin = datetime(fecha_base.year, fecha_base.month, fecha_base.day, h_fin, m_fin)
 
-    # Si cruza medianoche (ej. 22:19 a 01:00 o 24:00), automáticamente pasa al día siguiente
     if es_24 or fin <= ini:
         fin += timedelta(days=1)
 
@@ -36,7 +36,7 @@ def _parsear_rango_horas(fecha_str: str, inicio_str: str, fin_str: str) -> tuple
 
 
 class SolicitudExtraDialog(tk.Toplevel, MensajesMixin):
-    """Ventana modal cuando una Secretaría intenta acceder fuera del horario de 08:00 a 14:00."""
+    """Ventana modal cuando Administrativo intenta acceder fuera del horario de 08:00 a 14:00."""
 
     def __init__(self, parent, nombre_usuario: str, ahora_servidor: datetime, aviso_previo: str = ""):
         super().__init__(parent)
@@ -74,9 +74,17 @@ class SolicitudExtraDialog(tk.Toplevel, MensajesMixin):
         self.var_inicio = tk.StringVar(value=ahora_servidor.strftime("%H:%M"))
         self.var_fin = tk.StringVar(value=fin_sugerido.strftime("%H:%M"))
 
-        ttk.Entry(grid, textvariable=self.var_fecha, width=14).grid(row=1, column=0, sticky="ew", pady=(3, 0))
-        ttk.Entry(grid, textvariable=self.var_inicio, width=12).grid(row=1, column=1, sticky="ew", padx=6, pady=(3, 0))
-        ttk.Entry(grid, textvariable=self.var_fin, width=12).grid(row=1, column=2, sticky="ew", pady=(3, 0))
+        ent_f = ttk.Entry(grid, textvariable=self.var_fecha, width=14)
+        ent_f.grid(row=1, column=0, sticky="ew", pady=(3, 0))
+        vincular_validacion(ent_f, self.var_fecha, tipo="fecha", obligatorio=True, max_len=10, es_fecha=True)
+
+        ent_ini = ttk.Entry(grid, textvariable=self.var_inicio, width=12)
+        ent_ini.grid(row=1, column=1, sticky="ew", padx=6, pady=(3, 0))
+        vincular_validacion(ent_ini, self.var_inicio, tipo="hora", obligatorio=True, max_len=5)
+
+        ent_fin = ttk.Entry(grid, textvariable=self.var_fin, width=12)
+        ent_fin.grid(row=1, column=2, sticky="ew", pady=(3, 0))
+        vincular_validacion(ent_fin, self.var_fin, tipo="hora", obligatorio=True, max_len=5)
 
         tk.Label(marco, text="Motivo de la solicitud *", font=fuente(9, "bold"), bg=WHITE, fg=INK).pack(anchor="w", pady=(6, 3))
         self.txt_motivo = tk.Text(marco, height=3, width=48, font=fuente(9), relief="solid", bd=1)
@@ -139,9 +147,17 @@ class AprobarSolicitudDialog(tk.Toplevel, MensajesMixin):
         self.var_inicio = tk.StringVar(value=ini_prop.strftime("%H:%M"))
         self.var_fin = tk.StringVar(value=fin_prop.strftime("%H:%M"))
 
-        ttk.Entry(grid, textvariable=self.var_fecha, width=14).grid(row=1, column=0, sticky="ew", pady=(3, 0))
-        ttk.Entry(grid, textvariable=self.var_inicio, width=12).grid(row=1, column=1, sticky="ew", padx=6, pady=(3, 0))
-        ttk.Entry(grid, textvariable=self.var_fin, width=12).grid(row=1, column=2, sticky="ew", pady=(3, 0))
+        ent_f = ttk.Entry(grid, textvariable=self.var_fecha, width=14)
+        ent_f.grid(row=1, column=0, sticky="ew", pady=(3, 0))
+        vincular_validacion(ent_f, self.var_fecha, tipo="fecha", obligatorio=True, max_len=10, es_fecha=True)
+
+        ent_ini = ttk.Entry(grid, textvariable=self.var_inicio, width=12)
+        ent_ini.grid(row=1, column=1, sticky="ew", padx=6, pady=(3, 0))
+        vincular_validacion(ent_ini, self.var_inicio, tipo="hora", obligatorio=True, max_len=5)
+
+        ent_fin = ttk.Entry(grid, textvariable=self.var_fin, width=12)
+        ent_fin.grid(row=1, column=2, sticky="ew", pady=(3, 0))
+        vincular_validacion(ent_fin, self.var_fin, tipo="hora", obligatorio=True, max_len=5)
 
         pie = tk.Frame(marco, bg=WHITE)
         pie.pack(fill="x", pady=(16, 0))
@@ -160,7 +176,7 @@ class AprobarSolicitudDialog(tk.Toplevel, MensajesMixin):
 
 
 class SolicitudesView(ttk.Frame, MensajesMixin):
-    """Vista dual: Formulario + historial para Secretaría | Bandeja de autorización para Administrador."""
+    """Vista dual: Formulario + historial para Administrativo | Bandeja de autorización para Administrador."""
 
     def __init__(self, parent):
         super().__init__(parent, padding=6)
@@ -185,21 +201,30 @@ class SolicitudesView(ttk.Frame, MensajesMixin):
         fila = tk.Frame(self.card_form, bg=WHITE)
         fila.pack(fill="x")
         tk.Label(fila, text="Fecha:", font=fuente(9, "bold"), bg=WHITE).pack(side="left")
-        ttk.Entry(fila, textvariable=self.var_fecha, width=12).pack(side="left", padx=(4, 12))
+        ent_f = ttk.Entry(fila, textvariable=self.var_fecha, width=12)
+        ent_f.pack(side="left", padx=(4, 12))
+        vincular_validacion(ent_f, self.var_fecha, tipo="fecha", obligatorio=True, max_len=10, es_fecha=True)
+
         tk.Label(fila, text="Desde (HH:MM):", font=fuente(9, "bold"), bg=WHITE).pack(side="left")
-        ttk.Entry(fila, textvariable=self.var_inicio, width=8).pack(side="left", padx=(4, 12))
+        ent_ini = ttk.Entry(fila, textvariable=self.var_inicio, width=8)
+        ent_ini.pack(side="left", padx=(4, 12))
+        vincular_validacion(ent_ini, self.var_inicio, tipo="hora", obligatorio=True, max_len=5)
+
         tk.Label(fila, text="Hasta (HH:MM):", font=fuente(9, "bold"), bg=WHITE).pack(side="left")
-        ttk.Entry(fila, textvariable=self.var_fin, width=8).pack(side="left", padx=(4, 12))
+        ent_fin = ttk.Entry(fila, textvariable=self.var_fin, width=8)
+        ent_fin.pack(side="left", padx=(4, 12))
+        vincular_validacion(ent_fin, self.var_fin, tipo="hora", obligatorio=True, max_len=5)
+
         tk.Label(fila, text="Motivo:", font=fuente(9, "bold"), bg=WHITE).pack(side="left")
         self.entry_motivo = ttk.Entry(fila)
         self.entry_motivo.pack(side="left", fill="x", expand=True, padx=(4, 10))
         self.btn_enviar = ttk.Button(fila, text="Enviar solicitud", style="Primary.TButton")
         self.btn_enviar.pack(side="right")
 
-        card = tarjeta(self, padx=14, pady=12)
-        card.pack(fill="both", expand=True, pady=(8, 0))
+        self.card_tabla = tarjeta(self, padx=14, pady=12)
+        self.card_tabla.pack(fill="both", expand=True, pady=(8, 0))
 
-        barra = tk.Frame(card, bg=WHITE)
+        barra = tk.Frame(self.card_tabla, bg=WHITE)
         barra.pack(fill="x", pady=(0, 8))
         self.lbl_titulo_tabla = tk.Label(barra, text="Historial de solicitudes", font=fuente(10, "bold"), bg=WHITE, fg=INK)
         self.lbl_titulo_tabla.pack(side="left")
@@ -214,7 +239,7 @@ class SolicitudesView(ttk.Frame, MensajesMixin):
         self.btn_refrescar.pack(side="right")
 
         cols = ("id", "solicitante", "fecha_sol", "horario", "motivo", "estatus", "autorizo")
-        self.tree = ttk.Treeview(card, columns=cols, show="headings", selectmode="browse")
+        self.tree = ttk.Treeview(self.card_tabla, columns=cols, show="headings", selectmode="browse")
         for c, t, w, st in zip(
             cols,
             ("Folio", "Solicitante", "Enviada", "Horario solicitado / autorizado", "Motivo", "Estatus", "Resolvió"),
@@ -229,7 +254,7 @@ class SolicitudesView(ttk.Frame, MensajesMixin):
         self.tree.tag_configure("RECHAZADA", foreground=ROJO)
         self.tree.pack(fill="both", expand=True)
 
-        self.pie_admin = tk.Frame(card, bg=WHITE)
+        self.pie_admin = tk.Frame(self.card_tabla, bg=WHITE)
         self.btn_aprobar = ttk.Button(self.pie_admin, text="Aprobar / Asignar horario", style="Primary.TButton")
         self.btn_rechazar = ttk.Button(self.pie_admin, text="Rechazar solicitud", style="Danger.TButton")
         self.btn_aprobar.pack(side="left", padx=(0, 8))
@@ -252,7 +277,7 @@ class SolicitudesView(ttk.Frame, MensajesMixin):
             self.pnl_filtro.pack(side="right", padx=(0, 8))
             self.pie_admin.pack(fill="x", pady=(10, 0))
         else:
-            self.card_form.pack(fill="x", before=self.winfo_children()[1])
+            self.card_form.pack(fill="x", before=self.card_tabla)
             self.lbl_titulo_tabla.configure(text="Mis solicitudes enviadas")
             self.pnl_filtro.pack_forget()
             self.pie_admin.pack_forget()

@@ -3,7 +3,7 @@ from typing import Optional
 
 from models.conexion import BaseModel
 
-TIPOS_PERSONAL = ("DOCENTE", "ADMINISTRATIVO", "SECRETARIA", "DIRECTIVO")
+TIPOS_PERSONAL = ("DOCENTE", "ADMINISTRATIVO", "DIRECTIVO")
 CAMPOS_URL = ("curriculum_url", "acta_nacimiento_url", "ine_url", "titulo_url",
               "cedula_profesional_url", "comprobante_domicilio_url")
 
@@ -33,6 +33,8 @@ class Personal:
         self.curp = self.curp.strip().upper()
         self.rfc = self.rfc.strip().upper()
         self.tipo_personal = self.tipo_personal.strip().upper()
+        if self.tipo_personal == "SECRETARIA":
+            self.tipo_personal = "ADMINISTRATIVO"
         if self.tipo_personal not in TIPOS_PERSONAL:
             raise ValueError(f"Tipo de personal inválido. Opciones: {', '.join(TIPOS_PERSONAL)}")
         if not self.nombre or not self.primer_apellido:
@@ -58,8 +60,13 @@ class PersonalModel(BaseModel):
         if fila:
             raise ValueError(f"Ya existe personal registrado con esa {'CURP' if fila['curp'] == p.curp else 'RFC'}.")
 
+    def _proteger_cuenta_admin(self, id_personal: int) -> None:
+        cuenta = self._fetch_one("SELECT rol FROM ipr.usuarios WHERE id_personal = %s", (id_personal,))
+        if cuenta and cuenta["rol"] == "ADMINISTRADOR":
+            raise ValueError("No puede modificar ni desactivar el expediente de un Administrador.")
+
     def crear(self, p: Personal, id_usuario: int | None = None) -> int:
-        if not self._sin_usuarios():  # excepción solo para el arranque del sistema
+        if not self._sin_usuarios():
             self._exigir_usuario_activo(id_usuario)
         p.validar()
         self._verificar_duplicados(p)
@@ -72,6 +79,7 @@ class PersonalModel(BaseModel):
         self._exigir_usuario_activo(id_usuario)
         if p.id_personal is None:
             raise ValueError("Falta id_personal.")
+        self._proteger_cuenta_admin(p.id_personal)
         p.validar()
         self._verificar_duplicados(p)
         sets = ", ".join(f"{c} = %({c})s" for c in self._EDITABLES)
@@ -79,6 +87,7 @@ class PersonalModel(BaseModel):
 
     def cambiar_estatus(self, id_personal: int, activo: bool, id_usuario: int) -> bool:
         self._exigir_usuario_activo(id_usuario)
+        self._proteger_cuenta_admin(id_personal)
         if not activo:
             cuenta = self._fetch_one("SELECT id_usuario FROM ipr.usuarios WHERE id_personal = %s", (id_personal,))
             if cuenta:
@@ -99,8 +108,11 @@ class PersonalModel(BaseModel):
         if solo_activos:
             sql += " AND p.estatus = true"
         if tipo:
-            sql += " AND p.tipo_personal = %s"
-            params.append(tipo)
+            if tipo == "ADMINISTRATIVO":
+                sql += " AND p.tipo_personal IN ('ADMINISTRATIVO', 'SECRETARIA')"
+            else:
+                sql += " AND p.tipo_personal = %s"
+                params.append(tipo)
         if texto:
             sql += (" AND (p.nombre || ' ' || p.primer_apellido || ' ' || COALESCE(p.segundo_apellido,'') ILIKE %s"
                     " OR p.curp ILIKE %s OR p.rfc ILIKE %s)")

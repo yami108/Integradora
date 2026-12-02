@@ -3,8 +3,8 @@ from datetime import date
 from tkinter import filedialog, ttk
 
 from views.mensajes import MensajesMixin
-from views.theme import encabezado_modulo
 from views.pagos_view import MESES, dinero
+from views.theme import NAVY, SELECCION, encabezado_modulo, fuente
 
 TODOS = "(Todos)"
 
@@ -20,24 +20,24 @@ def _tabla(parent, columnas, anchos, altura=8, con_arbol=False, numericas=()):
 
 class ReportesView(ttk.Frame, MensajesMixin):
     def __init__(self, parent):
-        super().__init__(parent, padding=10)
+        super().__init__(parent, padding=6)
         self.var_corte_adeudos = tk.StringVar()
         self.var_desde = tk.StringVar()
         self.var_hasta = tk.StringVar()
-        enc = encabezado_modulo(self, "Reportes de pagos", "Adeudos de mensualidades y corte de caja, con exportación a PDF")
+        enc = encabezado_modulo(self, "Reportes de pagos",
+                                "Adeudos de mensualidades y corte de caja, con exportación a PDF")
         self.notebook = ttk.Notebook(self)
-        self.notebook.pack(fill="both", expand=True, pady=(8, 0))
+        self.notebook.pack(fill="both", expand=True, pady=(4, 0))
         self._construir_adeudos()
         self._construir_corte()
 
-    # ---------- adeudos ----------
     def _construir_adeudos(self):
-        tab = ttk.Frame(self.notebook, padding=8)
+        tab = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(tab, text="Adeudos de mensualidades")
         f = ttk.Frame(tab)
         f.pack(fill="x")
         ttk.Label(f, text="Grupo").grid(row=0, column=0, sticky="w")
-        self.combo_grupo = ttk.Combobox(f, state="readonly", width=46, values=[TODOS])
+        self.combo_grupo = ttk.Combobox(f, state="readonly", width=44, values=[TODOS])
         self.combo_grupo.current(0)
         self.combo_grupo.grid(row=1, column=0, padx=(0, 10))
         ttk.Label(f, text="Desde (mes / año)").grid(row=0, column=1, sticky="w")
@@ -58,10 +58,10 @@ class ReportesView(ttk.Frame, MensajesMixin):
         ttk.Entry(f, textvariable=self.var_corte_adeudos, width=12).grid(row=1, column=3, padx=(0, 10))
         self.btn_generar_adeudos = ttk.Button(f, text="Generar", style="Primary.TButton")
         self.btn_generar_adeudos.grid(row=1, column=4, padx=(0, 6))
-        self.btn_exportar_adeudos = ttk.Button(f, text="Exportar PDF", style="Primary.TButton")
+        self.btn_exportar_adeudos = ttk.Button(f, text="Exportar PDF", style="Dark.TButton")
         self.btn_exportar_adeudos.grid(row=1, column=5)
         ttk.Label(tab, text="Solo cuentan meses con vencimiento ya pasado a la fecha de corte; "
-                            "el recargo se calcula a esa fecha.", foreground="#555555").pack(anchor="w", pady=(4, 0))
+                            "el recargo se calcula a esa fecha.", foreground="#475569").pack(anchor="w", pady=(4, 0))
 
         sub = ttk.Notebook(tab)
         sub.pack(fill="both", expand=True, pady=(6, 0))
@@ -75,6 +75,7 @@ class ReportesView(ttk.Frame, MensajesMixin):
         self.tree_adeudos.column("#0", width=130)
         self.tree_adeudos.tag_configure("alumno", font=("Segoe UI", 9, "bold"))
         self.tree_adeudos.pack(fill="both", expand=True)
+
         p2 = ttk.Frame(sub)
         sub.add(p2, text="Resumen por grupo")
         cols = (("grupo", "Grupo"), ("turno", "Turno"), ("alumnos", "Alumnos con adeudo"),
@@ -82,12 +83,14 @@ class ReportesView(ttk.Frame, MensajesMixin):
         self.tree_grupos = _tabla(p2, cols, (100, 110, 140, 130, 110, 110, 120),
                                   numericas=("alumnos", "meses", "base", "recargo", "total"))
         self.tree_grupos.pack(fill="both", expand=True)
-        self.lbl_adeudos = ttk.Label(tab, text="", font=("Segoe UI", 10, "bold"))
-        self.lbl_adeudos.pack(anchor="w", pady=(6, 0))
 
-    # ---------- corte de caja ----------
+        banner_ad = tk.Frame(tab, bg=SELECCION, highlightbackground=NAVY, highlightthickness=1, padx=10, pady=6)
+        banner_ad.pack(fill="x", pady=(6, 0))
+        self.lbl_adeudos = tk.Label(banner_ad, text="", font=fuente(9, "bold"), bg=SELECCION, fg=NAVY, anchor="w")
+        self.lbl_adeudos.pack(fill="x")
+
     def _construir_corte(self):
-        tab = ttk.Frame(self.notebook, padding=8)
+        tab = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(tab, text="Corte de caja")
         f = ttk.Frame(tab)
         f.pack(fill="x")
@@ -101,7 +104,7 @@ class ReportesView(ttk.Frame, MensajesMixin):
         self.combo_usuario.grid(row=1, column=2, padx=(0, 10))
         self.btn_generar_corte = ttk.Button(f, text="Generar corte", style="Primary.TButton")
         self.btn_generar_corte.grid(row=1, column=3, padx=(0, 6))
-        self.btn_exportar_corte = ttk.Button(f, text="Exportar PDF", style="Primary.TButton")
+        self.btn_exportar_corte = ttk.Button(f, text="Exportar PDF", style="Dark.TButton")
         self.btn_exportar_corte.grid(row=1, column=4)
 
         res = ttk.Frame(tab)
@@ -113,6 +116,7 @@ class ReportesView(ttk.Frame, MensajesMixin):
         self.tree_usuarios = _tabla(izq, cols, (100, 50, 95, 55, 95, 100), altura=4,
                                     numericas=("pagos", "ingresos", "cancelaciones", "cancelado", "neto"))
         self.tree_usuarios.pack(fill="both", expand=True)
+
         der = ttk.LabelFrame(res, text="Por concepto", padding=4)
         der.pack(side="left", fill="both", expand=True)
         cols = (("concepto", "Concepto"), ("pagos", "Cobros"), ("ingresos", "Ingresos"), ("cancelado", "Cancelado"),
@@ -128,10 +132,12 @@ class ReportesView(ttk.Frame, MensajesMixin):
                                    numericas=("folio", "base", "recargo", "total"))
         self.tree_detalle.tag_configure("cancelado", foreground="#888888")
         self.tree_detalle.pack(fill="both", expand=True, pady=(8, 0))
-        self.lbl_corte = ttk.Label(tab, text="", font=("Segoe UI", 10, "bold"))
-        self.lbl_corte.pack(anchor="w", pady=(6, 0))
 
-    # ---------- enlace ----------
+        banner_co = tk.Frame(tab, bg=SELECCION, highlightbackground=NAVY, highlightthickness=1, padx=10, pady=6)
+        banner_co.pack(fill="x", pady=(6, 0))
+        self.lbl_corte = tk.Label(banner_co, text="", font=fuente(9, "bold"), bg=SELECCION, fg=NAVY, anchor="w")
+        self.lbl_corte.pack(fill="x")
+
     def vincular(self, ctrl):
         self.btn_generar_adeudos.configure(command=ctrl.generar_adeudos)
         self.btn_exportar_adeudos.configure(command=ctrl.exportar_adeudos)
@@ -141,11 +147,10 @@ class ReportesView(ttk.Frame, MensajesMixin):
     def set_permisos(self, es_admin: bool, username: str):
         if es_admin:
             self.combo_usuario.configure(state="readonly")
-        else:  # la Secretaría solo ve su propio corte
+        else:
             self.combo_usuario.configure(values=[username], state="disabled")
             self.combo_usuario.current(0)
 
-    # ---------- lectura ----------
     @staticmethod
     def _entero(spin) -> int | None:
         try:
@@ -169,7 +174,6 @@ class ReportesView(ttk.Frame, MensajesMixin):
         return filedialog.asksaveasfilename(parent=self, defaultextension=".pdf", initialfile=sugerido,
                                             filetypes=[("Documento PDF", "*.pdf")]) or None
 
-    # ---------- escritura ----------
     def set_valores_iniciales(self, desde: date, hasta: date, hoy: date):
         self.combo_mes_desde.current(desde.month - 1)
         self.spin_ano_desde.set(desde.year)

@@ -1,13 +1,12 @@
 from datetime import date
 
 from controllers.base_controller import BaseController, manejar_errores, parsear_fecha
-from models.grupo_model import MODALIDADES, TURNOS
-from views.alumnos_view import AlumnoFormView, GrupoFormView
+from views.alumnos_view import AlumnoFormView
 
 
 class AlumnoController(BaseController):
-    """Alta, edición, enlace con grupos y estatus de alumnos (ADMINISTRADOR y SECRETARIA).
-    La creación de grupos queda reservada al ADMINISTRADOR."""
+    """Alta, edición, enlace con grupos y estatus de alumnos (ADMINISTRATIVO).
+    El ADMINISTRADOR tiene vista de solo lectura."""
 
     def __init__(self, view, alumno_model, grupo_model, sesion, on_volver):
         super().__init__(view, sesion)
@@ -17,12 +16,11 @@ class AlumnoController(BaseController):
         self._grupos: list[dict] = []
         self._filas: dict[int, dict] = {}
         self._form: AlumnoFormView | None = None
-        self._form_grupo: GrupoFormView | None = None
         self._editando_id: int | None = None
 
     @property
     def ventana_mensajes(self):
-        return self._form_grupo or self._form
+        return self._form
 
     @manejar_errores
     def iniciar(self):
@@ -33,10 +31,8 @@ class AlumnoController(BaseController):
 
     def volver(self):
         self.cerrar_formulario()
-        self.cerrar_formulario_grupo()
         self.on_volver()
 
-    # ---------- grupos ----------
     @staticmethod
     def _etiqueta_grupo(g: dict) -> str:
         ciclo = g["ciclo_escolar"] or g["anio_escolar"] or "sin ciclo"
@@ -45,28 +41,6 @@ class AlumnoController(BaseController):
     def _cargar_grupos(self):
         self._grupos = self.grupo_model.listar_con_conteo()
         self.view.cargar_grupos_filtro([self._etiqueta_grupo(g) for g in self._grupos])
-
-    @manejar_errores
-    def nuevo_grupo(self):
-        self.sesion.requiere_admin("la creación de grupos")
-        self.cerrar_formulario_grupo()
-        self._form_grupo = GrupoFormView(self.view.winfo_toplevel(), MODALIDADES, TURNOS)
-        self._form_grupo.vincular(self)
-
-    def cerrar_formulario_grupo(self):
-        if self._form_grupo is not None:
-            self._form_grupo.destroy()
-            self._form_grupo = None
-
-    @manejar_errores
-    def guardar_grupo(self):
-        self.sesion.requiere_admin("la creación de grupos")
-        d = self._form_grupo.datos()
-        d["fecha_acuerdo_rvoe"] = parsear_fecha(d["fecha_acuerdo_rvoe"], "La fecha del RVOE")
-        self.grupo_model.crear(d, self.sesion.id_usuario)
-        self.cerrar_formulario_grupo()
-        self.view.mostrar_info("Grupos", "Grupo creado correctamente.")
-        self._cargar_grupos()
 
     # ---------- listado ----------
     @manejar_errores
@@ -83,30 +57,37 @@ class AlumnoController(BaseController):
             raise ValueError("Seleccione un alumno de la lista.")
         return self._filas[id_alumno]
 
-    # ---------- alta / edición ----------
-    def _abrir_formulario(self, titulo: str, fila: dict | None):
+    # ---------- alta / edición / consulta ----------
+    def _abrir_formulario(self, titulo: str, fila: dict | None, solo_lectura: bool = False):
         self._cargar_grupos()
-        if not self._grupos:
-            raise ValueError("No hay grupos registrados. " + (
-                "Cree uno con 'Nuevo grupo'." if self.sesion.es_admin else "Pida al Administrador que cree uno."))
+        if not self._grupos and not solo_lectura:
+            raise ValueError("No hay grupos registrados. Cree uno desde el módulo 'Grupos'.")
         self.cerrar_formulario()
-        self._form = AlumnoFormView(self.view.winfo_toplevel(), titulo, [self._etiqueta_grupo(g) for g in self._grupos])
+        self._form = AlumnoFormView(
+            self.view.winfo_toplevel(), titulo, [self._etiqueta_grupo(g) for g in self._grupos],
+            solo_lectura=solo_lectura,
+        )
         self._form.vincular(self)
         self._editando_id = fila["id_alumno"] if fila else None
         if fila:
             indice = next((i for i, g in enumerate(self._grupos) if g["id_grupo"] == fila["id_grupo"]), -1)
             self._form.cargar(fila, indice)
-        else:  # alta: la inscripción es hoy por defecto, editable
+        else:
             self._form.set_fecha_inscripcion(date.today().strftime("%d/%m/%Y"))
 
     @manejar_errores
     def nuevo(self):
+        if self.sesion.es_admin:
+            raise ValueError("El Administrador tiene vista de solo lectura en Alumnos.")
         self._abrir_formulario("Nuevo alumno", None)
 
     @manejar_errores
     def editar(self):
         fila = self._seleccion()
-        self._abrir_formulario(f"Editar: {fila['matricula']}", fila)
+        if self.sesion.es_admin:
+            self._abrir_formulario(f"Consulta de alumno: {fila['matricula']}", fila, solo_lectura=True)
+        else:
+            self._abrir_formulario(f"Editar: {fila['matricula']}", fila, solo_lectura=False)
 
     def cerrar_formulario(self):
         if self._form is not None:
@@ -116,6 +97,8 @@ class AlumnoController(BaseController):
 
     @manejar_errores
     def guardar(self):
+        if self.sesion.es_admin:
+            raise ValueError("El Administrador tiene vista de solo lectura en Alumnos.")
         d = self._form.datos()
         if d["indice_grupo"] < 0:
             raise ValueError("Seleccione el grupo del alumno.")
@@ -135,6 +118,8 @@ class AlumnoController(BaseController):
     # ---------- estatus ----------
     @manejar_errores
     def cambiar_estatus(self, estatus: str):
+        if self.sesion.es_admin:
+            raise ValueError("El Administrador tiene vista de solo lectura en Alumnos.")
         fila = self._seleccion()
         if fila["estatus"] == estatus:
             raise ValueError(f"El alumno ya está en estatus {estatus}.")

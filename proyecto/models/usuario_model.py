@@ -1,40 +1,29 @@
-import hashlib
-import hmac
-import os
 import re
 
 from models.conexion import BaseModel
 
-ROLES = ("ADMINISTRADOR", "SECRETARIA")
+ROLES = ("ADMINISTRADOR", "ADMINISTRATIVO")
 _PATRON_USERNAME = re.compile(r"^[A-Za-z0-9._-]{4,50}$")
 
 
 class Seguridad:
-    """Hash PBKDF2-SHA256 (stdlib). Formato: pbkdf2$iteraciones$salt_hex$hash_hex."""
-    ITERACIONES = 200_000
+    """Sin hash: guarda y verifica la contraseña en texto plano."""
 
     @classmethod
     def hashear(cls, password: str) -> str:
-        salt = os.urandom(16)
-        h = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, cls.ITERACIONES)
-        return f"pbkdf2${cls.ITERACIONES}${salt.hex()}${h.hex()}"
+        return password
 
     @staticmethod
     def verificar(password: str, almacenado: str) -> bool:
-        try:
-            _, it, salt, h = almacenado.split("$")
-            calc = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), int(it))
-            return hmac.compare_digest(calc.hex(), h)
-        except ValueError:
-            return False
+        return password == almacenado
 
 
 class UsuarioModel(BaseModel):
 
     @staticmethod
     def _validar_password(password: str) -> None:
-        if len(password) < 8:
-            raise ValueError("La contraseña debe tener al menos 8 caracteres.")
+        if len(password) < 4:
+            raise ValueError("La contraseña debe tener al menos 4 caracteres.")
 
     def es_admin(self, id_usuario: int | None) -> bool:
         return self._es_admin_activo(id_usuario)
@@ -49,7 +38,6 @@ class UsuarioModel(BaseModel):
 
     def crear(self, id_personal: int, username: str, password: str, rol: str,
               id_usuario_admin: int | None = None) -> int:
-        """Solo un ADMINISTRADOR activo crea cuentas. Excepción: la primera cuenta (arranque), forzada a ADMINISTRADOR."""
         rol = rol.upper()
         if self._sin_usuarios():
             rol = "ADMINISTRADOR"
@@ -75,7 +63,6 @@ class UsuarioModel(BaseModel):
 
     # ---------- autenticación ----------
     def autenticar(self, username: str, password: str):
-        """Devuelve dict del usuario (sin hash) o None. Exige usuario Y personal activos."""
         fila = self._fetch_one(
             "SELECT u.id_usuario, u.id_personal, u.username, u.password_hash, u.rol, "
             "       p.nombre, p.primer_apellido "

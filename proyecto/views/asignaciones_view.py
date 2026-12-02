@@ -8,25 +8,23 @@ TODOS = "(Todos)"
 
 
 class AsignacionesView(ttk.Frame, MensajesMixin):
-    """Pantalla con dos pestañas: asignaciones de clase y catálogo de materias."""
-
     def __init__(self, parent):
-        super().__init__(parent, padding=10)
-        enc = encabezado_modulo(self, "Materias y asignaciones de clase", "Catálogo de materias y asignación de docentes a grupos")
+        super().__init__(parent, padding=6)
+        enc = encabezado_modulo(self, "Materias y asignaciones de clase",
+                                "Catálogo de materias y asignación de docentes a grupos")
 
         self.notebook = ttk.Notebook(self)
-        self.notebook.pack(fill="both", expand=True, pady=(8, 0))
+        self.notebook.pack(fill="both", expand=True, pady=(4, 0))
         self._construir_asignaciones()
         self._construir_materias()
 
-    # ---------- pestaña 1: asignaciones ----------
     def _construir_asignaciones(self):
-        tab = ttk.Frame(self.notebook, padding=8)
+        tab = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(tab, text="Asignaciones de clase")
         filtros = ttk.Frame(tab)
-        filtros.pack(fill="x", pady=(0, 6))
+        filtros.pack(fill="x", pady=(0, 8))
         ttk.Label(filtros, text="Grupo").pack(side="left")
-        self.combo_grupo = ttk.Combobox(filtros, state="readonly", width=48, values=[TODOS])
+        self.combo_grupo = ttk.Combobox(filtros, state="readonly", width=46, values=[TODOS])
         self.combo_grupo.current(0)
         self.combo_grupo.pack(side="left", padx=(4, 12))
         ttk.Label(filtros, text="Docente").pack(side="left")
@@ -39,21 +37,21 @@ class AsignacionesView(ttk.Frame, MensajesMixin):
         for c, t, w in zip(cols, ("Materia", "Grupo", "Turno", "Ciclo", "Docente"), (280, 70, 100, 110, 300)):
             self.tree_asig.heading(c, text=t)
             self.tree_asig.column(c, width=w, anchor="w")
-        self.tree_asig.tag_configure("inactivo", foreground="#b00020")
+        self.tree_asig.tag_configure("inactivo", foreground="#C81E2B")
         self.tree_asig.pack(fill="both", expand=True)
-        self.lbl_total = ttk.Label(tab, text="")
-        self.lbl_total.pack(anchor="w", pady=(4, 0))
-        acciones = ttk.Frame(tab)
-        acciones.pack(fill="x", pady=(6, 0))
-        self.btn_nueva = ttk.Button(acciones, text="Nueva asignación", style="Primary.TButton")
-        self.btn_cambiar = ttk.Button(acciones, text="Cambiar docente")
-        self.btn_quitar = ttk.Button(acciones, text="Quitar asignación", style="Danger.TButton")
+
+        pie = ttk.Frame(tab)
+        pie.pack(fill="x", pady=(8, 0))
+        self.btn_nueva = ttk.Button(pie, text="Nueva asignación", style="Primary.TButton")
+        self.btn_cambiar = ttk.Button(pie, text="Cambiar docente")
+        self.btn_quitar = ttk.Button(pie, text="Quitar asignación", style="Danger.TButton")
         for b in (self.btn_nueva, self.btn_cambiar, self.btn_quitar):
             b.pack(side="left", padx=(0, 6))
+        self.lbl_total = ttk.Label(pie, text="")
+        self.lbl_total.pack(side="right")
 
-    # ---------- pestaña 2: catálogo ----------
     def _construir_materias(self):
-        tab = ttk.Frame(self.notebook, padding=8)
+        tab = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(tab, text="Catálogo de materias")
         cols = ("materia", "grupos")
         self.tree_mat = ttk.Treeview(tab, columns=cols, show="headings", selectmode="browse")
@@ -62,15 +60,15 @@ class AsignacionesView(ttk.Frame, MensajesMixin):
         self.tree_mat.column("materia", width=520, anchor="w")
         self.tree_mat.column("grupos", width=170, anchor="center")
         self.tree_mat.pack(fill="both", expand=True)
+
         acciones = ttk.Frame(tab)
-        acciones.pack(fill="x", pady=(6, 0))
+        acciones.pack(fill="x", pady=(8, 0))
         self.btn_mat_nueva = ttk.Button(acciones, text="Nueva materia", style="Primary.TButton")
         self.btn_mat_renombrar = ttk.Button(acciones, text="Renombrar")
         self.btn_mat_eliminar = ttk.Button(acciones, text="Eliminar", style="Danger.TButton")
         for b in (self.btn_mat_nueva, self.btn_mat_renombrar, self.btn_mat_eliminar):
             b.pack(side="left", padx=(0, 6))
 
-    # ---------- enlace ----------
     def vincular(self, ctrl):
         self.combo_grupo.bind("<<ComboboxSelected>>", lambda e: ctrl.buscar())
         self.combo_docente.bind("<<ComboboxSelected>>", lambda e: ctrl.buscar())
@@ -81,7 +79,6 @@ class AsignacionesView(ttk.Frame, MensajesMixin):
         self.btn_mat_renombrar.configure(command=ctrl.renombrar_materia)
         self.btn_mat_eliminar.configure(command=ctrl.eliminar_materia)
 
-    # ---------- lectura ----------
     def filtros(self) -> dict:
         ig, idoc = self.combo_grupo.current(), self.combo_docente.current()
         return {"indice_grupo": ig - 1 if ig > 0 else None, "indice_docente": idoc - 1 if idoc > 0 else None}
@@ -97,7 +94,6 @@ class AsignacionesView(ttk.Frame, MensajesMixin):
     def pedir_texto(self, titulo: str, mensaje: str, inicial: str = "") -> str | None:
         return simpledialog.askstring(titulo, mensaje, initialvalue=inicial, parent=self)
 
-    # ---------- escritura ----------
     def cargar_filtros(self, grupos: list[str], docentes: list[str]):
         ig, idoc = self.combo_grupo.current(), self.combo_docente.current()
         self.combo_grupo.configure(values=[TODOS, *grupos])
@@ -121,8 +117,6 @@ class AsignacionesView(ttk.Frame, MensajesMixin):
 
 
 class AsignacionFormView(tk.Toplevel, MensajesMixin):
-    """Alta de asignación (grupo + materia + docente) o cambio de docente (si se pasa `resumen`)."""
-
     def __init__(self, parent, titulo: str, grupos: list[str], materias: list[str], docentes: list[str],
                  resumen: str | None = None):
         super().__init__(parent)
@@ -130,7 +124,7 @@ class AsignacionFormView(tk.Toplevel, MensajesMixin):
         self.resizable(False, False)
         self.transient(parent)
         self.edicion = resumen is not None
-        marco = ttk.Frame(self, padding=14)
+        marco = ttk.Frame(self, padding=16)
         marco.pack(fill="both", expand=True)
         fila = 0
         if self.edicion:
@@ -138,16 +132,16 @@ class AsignacionFormView(tk.Toplevel, MensajesMixin):
                                                                               sticky="w", pady=(0, 8))
             fila = 1
         else:
-            ttk.Label(marco, text="Grupo *").grid(row=0, column=0, sticky="w", pady=3)
+            ttk.Label(marco, text="Grupo *").grid(row=0, column=0, sticky="w", pady=4)
             self.combo_grupo = ttk.Combobox(marco, state="readonly", values=grupos, width=60)
-            self.combo_grupo.grid(row=0, column=1, pady=3)
-            ttk.Label(marco, text="Materia *").grid(row=1, column=0, sticky="w", pady=3)
+            self.combo_grupo.grid(row=0, column=1, pady=4)
+            ttk.Label(marco, text="Materia *").grid(row=1, column=0, sticky="w", pady=4)
             self.combo_materia = ttk.Combobox(marco, state="readonly", values=materias, width=60)
-            self.combo_materia.grid(row=1, column=1, pady=3)
+            self.combo_materia.grid(row=1, column=1, pady=4)
             fila = 2
-        ttk.Label(marco, text="Docente *").grid(row=fila, column=0, sticky="w", pady=3)
+        ttk.Label(marco, text="Docente *").grid(row=fila, column=0, sticky="w", pady=4)
         self.combo_docente = ttk.Combobox(marco, state="readonly", values=docentes, width=60)
-        self.combo_docente.grid(row=fila, column=1, pady=3)
+        self.combo_docente.grid(row=fila, column=1, pady=4)
         pie = ttk.Frame(marco)
         pie.grid(row=fila + 1, column=0, columnspan=2, sticky="e", pady=(12, 0))
         self.btn_guardar = ttk.Button(pie, text="Guardar" if self.edicion else "Guardar y cerrar", style="Primary.TButton")
@@ -175,7 +169,6 @@ class AsignacionFormView(tk.Toplevel, MensajesMixin):
                 "indice_docente": self.combo_docente.current()}
 
     def preparar_siguiente(self):
-        """Conserva el grupo y limpia materia y docente para capturar la siguiente."""
         self.combo_materia.set("")
         self.combo_docente.set("")
         self.combo_materia.focus_set()

@@ -42,21 +42,31 @@ class GrupoModel(BaseModel):
                 (d["grado_grupo"], d["turno"], d["ciclo_escolar"], d["clave_carrera"], id_grupo)):
             raise ValueError("Ya existe un grupo con el mismo grado, turno, carrera y ciclo escolar.")
 
-    def crear(self, datos: dict, id_usuario_admin: int) -> int:
-        self._exigir_admin(id_usuario_admin, "crear grupos")
+    def crear(self, datos: dict, id_usuario: int) -> int:
+        self._exigir_usuario_activo(id_usuario)
         d = self._normalizar(datos)
         self._verificar_duplicado(d, None)
         cols = ", ".join(self._COLS)
         marcas = ", ".join(f"%({c})s" for c in self._COLS)
         return self._fetch_one(f"INSERT INTO ipr.grupos ({cols}) VALUES ({marcas}) RETURNING id_grupo", d)["id_grupo"]
 
-    def actualizar(self, id_grupo: int, datos: dict, id_usuario_admin: int) -> bool:
-        self._exigir_admin(id_usuario_admin, "modificar grupos")
+    def actualizar(self, id_grupo: int, datos: dict, id_usuario: int) -> bool:
+        self._exigir_usuario_activo(id_usuario)
         d = self._normalizar(datos)
         self._verificar_duplicado(d, id_grupo)
         sets = ", ".join(f"{c} = %({c})s" for c in self._COLS)
         return self._execute(f"UPDATE ipr.grupos SET {sets} WHERE id_grupo = %(id_grupo)s",
                              {**d, "id_grupo": id_grupo}) > 0
+
+    def eliminar(self, id_grupo: int, id_usuario: int) -> bool:
+        self._exigir_usuario_activo(id_usuario)
+        alu = self._fetch_one("SELECT count(*) AS n FROM ipr.alumnos WHERE id_grupo = %s", (id_grupo,))["n"]
+        if alu:
+            raise ValueError(f"No se puede eliminar el grupo porque tiene {alu} alumno(s) asignado(s).")
+        asig = self._fetch_one("SELECT count(*) AS n FROM ipr.asignaciones_clase WHERE id_grupo = %s", (id_grupo,))["n"]
+        if asig:
+            raise ValueError(f"No se puede eliminar el grupo porque tiene {asig} materia(s) asignada(s).")
+        return self._execute("DELETE FROM ipr.grupos WHERE id_grupo = %s", (id_grupo,)) > 0
 
     def obtener(self, id_grupo: int):
         return self._fetch_one("SELECT * FROM ipr.grupos WHERE id_grupo = %s", (id_grupo,))

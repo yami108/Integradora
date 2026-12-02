@@ -2,6 +2,7 @@ from decimal import Decimal, InvalidOperation
 
 from controllers.base_controller import BaseController, manejar_errores
 from models.pago_model import PagoModel
+from utils.ticket_impresion import imprimir_ticket
 from views.pagos_view import ConfigTarifasView, dinero
 
 
@@ -18,6 +19,8 @@ class PagoController(BaseController):
     def iniciar(self):
         self.view.vincular(self)
         self.view.set_permisos(self.sesion.es_admin)
+        ahora_srv = self.pago_model.fecha_servidor()
+        self.view.set_fecha_servidor(ahora_srv)
         self._cargar_conceptos()
         self.buscar_alumnos()
         self.actualizar_vista_previa()
@@ -41,13 +44,12 @@ class PagoController(BaseController):
         id_alumno = self.view.alumno_seleccionado()
         if id_alumno:
             self.view.cargar_historial(self.pago_model.listar_por_alumno(id_alumno))
-        self.actualizar_vista_previa()  # la mora depende de la fecha de inscripción del alumno
+        self.actualizar_vista_previa()
 
     # ---------- cálculo en vivo ----------
     def _entrada_pago(self):
         d = self.view.datos_formulario()
         es_mensualidad = d["clave"] == PagoModel.CLAVE_MENSUALIDAD
-        self.view.habilitar_periodo(es_mensualidad)
         return d, (d["mes"] if es_mensualidad else None), (d["ano"] if es_mensualidad else None)
 
     def actualizar_vista_previa(self):
@@ -55,34 +57,55 @@ class PagoController(BaseController):
         if not d["clave"]:
             return
         try:
-            self.view.mostrar_calculo(self.pago_model.previsualizar(d["clave"], mes, ano, None,
+            ahora_srv = self.pago_model.fecha_servidor()
+            self.view.set_fecha_servidor(ahora_srv)
+            self.view.mostrar_calculo(self.pago_model.previsualizar(d["clave"], mes, ano, ahora_srv,
                                                                     self.view.alumno_seleccionado()))
         except ValueError as e:
             self.view.mostrar_calculo(None, str(e))
-        except Exception as e:  # BD caída, etc.: no interrumpir la edición del formulario
+        except Exception as e:
             self.view.mostrar_calculo(None, f"No se pudo calcular: {e}")
 
-    # ---------- operaciones ----------
     @manejar_errores
     def registrar_pago(self):
+        if self.sesion.es_admin:
+            raise ValueError("El Administrador únicamente gestiona tarifas y conceptos; el cobro corresponde a Secretaría.")
         id_alumno = self.view.alumno_seleccionado()
         if not id_alumno:
             raise ValueError("Seleccione un alumno.")
         d, mes, ano = self._entrada_pago()
-        calculo = self.pago_model.previsualizar(d["clave"], mes, ano, None, id_alumno)
+        ahora_srv = self.pago_model.fecha_servidor()
+        calculo = self.pago_model.previsualizar(d["clave"], mes, ano, ahora_srv, id_alumno)
         if not self.view.confirmar(
                 "Confirmar pago",
-                f"Base: {dinero(calculo.monto_base)}\nRecargo ({calculo.dias_mora} día(s) de mora): "
-                f"{dinero(calculo.monto_recargo)}\nTOTAL A COBRAR: {dinero(calculo.monto_total)}\n\n¿Registrar el pago?"):
+                f"Base: {dinero(calculo.monto_base)}\nRecargo: {dinero(calculo.monto_recargo)}\n"
+                f"TOTAL A COBRAR: {dinero(calculo.monto_total)}\n\n¿Registrar el pago?"):
             return
         recibo = self.pago_model.registrar_pago(id_alumno, d["clave"], self.sesion.id_usuario,
                                                 mes, ano, d["observaciones"])
         c = recibo["calculo"]
-        self.view.mostrar_info("Pago registrado",
-                               f"Folio: {recibo['folio']}\nTotal cobrado: {dinero(c.monto_total)} "
-                               f"(recargo {dinero(c.monto_recargo)})")
+        if self.view.confirmar(
+                "Pago registrado",
+                f"Folio: {recibo['folio']}\nTotal cobrado: {dinero(c.monto_total)} "
+                f"(recargo {dinero(c.monto_recargo)})\n\n¿Desea imprimir el ticket ahora?"):
+            datos_ticket = self.pago_model.obtener_para_ticket(recibo["id_pago"])
+            if datos_ticket:
+                imprimir_ticket(datos_ticket, datos_ticket, datos_ticket.get("cajero") or self.sesion.username)
         self.view.limpiar_observaciones()
         self.seleccionar_alumno()
+
+    @manejar_errores
+    def imprimir_ticket_seleccionado(self):
+        self.sesion.requiere_sesion()
+        sel = self.view.pago_seleccionado()
+        if not sel:
+            raise ValueError("Seleccione un pago del historial para imprimir su ticket.")
+        id_pago, _ = sel
+        datos_ticket = self.pago_model.obtener_para_ticket(id_pago)
+        if not datos_ticket:
+            raise ValueError("No se encontró la información del pago seleccionado.")
+        imprimir_ticket(datos_ticket, datos_ticket, datos_ticket.get("cajero") or self.sesion.username)
+        self.view.mostrar_info("Ticket listo", f"Comprobante del folio {datos_ticket['folio']} enviado a impresión.")
 
     @manejar_errores
     def cancelar_pago(self):
@@ -102,7 +125,7 @@ class PagoController(BaseController):
             self.view.mostrar_info("Listo", "Pago cancelado.")
         self.seleccionar_alumno()
 
-    # ---------- configuración de tarifas (solo ADMIN) ----------
+    #configurción de tarifas (solo ADMIN) 
     @manejar_errores
     def abrir_configuracion(self):
         self.sesion.requiere_admin("la configuración de tarifas")
