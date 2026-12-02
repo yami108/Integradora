@@ -1,8 +1,9 @@
 import tkinter as tk
 from tkinter import ttk, simpledialog
 
+from models.grupo_model import formatear_ciclo
 from views.mensajes import MensajesMixin
-from views.theme import encabezado_modulo
+from views.theme import aplicar_cebra, centrar_ventana, encabezado_modulo
 
 TODOS = "(Todos)"
 
@@ -10,8 +11,8 @@ TODOS = "(Todos)"
 class AsignacionesView(ttk.Frame, MensajesMixin):
     def __init__(self, parent):
         super().__init__(parent, padding=6)
-        enc = encabezado_modulo(self, "Materias y asignaciones de clase",
-                                "Catálogo de materias y asignación de docentes a grupos")
+        encabezado_modulo(self, "Materias y asignaciones de clase",
+                          "Catálogo de materias y asignación de docentes a grupos")
 
         self.notebook = ttk.Notebook(self)
         self.notebook.pack(fill="both", expand=True, pady=(4, 0))
@@ -24,7 +25,7 @@ class AsignacionesView(ttk.Frame, MensajesMixin):
         filtros = ttk.Frame(tab)
         filtros.pack(fill="x", pady=(0, 8))
         ttk.Label(filtros, text="Grupo").pack(side="left")
-        self.combo_grupo = ttk.Combobox(filtros, state="readonly", width=46, values=[TODOS])
+        self.combo_grupo = ttk.Combobox(filtros, state="readonly", width=52, values=[TODOS])
         self.combo_grupo.current(0)
         self.combo_grupo.pack(side="left", padx=(4, 12))
         ttk.Label(filtros, text="Docente").pack(side="left")
@@ -34,10 +35,12 @@ class AsignacionesView(ttk.Frame, MensajesMixin):
 
         cols = ("materia", "grupo", "turno", "ciclo", "docente")
         self.tree_asig = ttk.Treeview(tab, columns=cols, show="headings", selectmode="browse")
-        for c, t, w in zip(cols, ("Materia", "Grupo", "Turno", "Ciclo", "Docente"), (280, 70, 100, 110, 300)):
+        for c, t, w in zip(cols, ("Materia", "Grupo", "Turno", "Ciclo escolar", "Docente"),
+                           (250, 70, 95, 235, 260)):
             self.tree_asig.heading(c, text=t)
             self.tree_asig.column(c, width=w, anchor="w")
-        self.tree_asig.tag_configure("inactivo", foreground="#C81E2B")
+        aplicar_cebra(self.tree_asig)
+        self.tree_asig.tag_configure("inactivo", foreground="#DC2626")
         self.tree_asig.pack(fill="both", expand=True)
 
         pie = ttk.Frame(tab)
@@ -59,6 +62,7 @@ class AsignacionesView(ttk.Frame, MensajesMixin):
         self.tree_mat.heading("grupos", text="Grupos donde se imparte")
         self.tree_mat.column("materia", width=520, anchor="w")
         self.tree_mat.column("grupos", width=170, anchor="center")
+        aplicar_cebra(self.tree_mat)
         self.tree_mat.pack(fill="both", expand=True)
 
         acciones = ttk.Frame(tab)
@@ -103,28 +107,40 @@ class AsignacionesView(ttk.Frame, MensajesMixin):
 
     def cargar_asignaciones(self, filas):
         self.tree_asig.delete(*self.tree_asig.get_children())
-        for a in filas:
+        for idx, a in enumerate(filas):
+            cebra = "par" if idx % 2 == 0 else "impar"
             activo = a["docente_activo"]
-            self.tree_asig.insert("", "end", iid=str(a["id_asignacion"]), tags=() if activo else ("inactivo",),
-                                  values=(a["nombre_materia"], a["grado_grupo"], a["turno"], a["ciclo_escolar"] or "—",
-                                          a["docente"] + ("" if activo else " (INACTIVO)")))
+            extra = () if activo else ("inactivo",)
+            ciclo_txt = formatear_ciclo(a.get("ciclo_escolar"), a.get("modalidad_educativa"))
+            docente_txt = (a["docente"] or "").upper() + ("" if activo else " (INACTIVO)")
+            self.tree_asig.insert("", "end", iid=str(a["id_asignacion"]), tags=(cebra, *extra),
+                                  values=(
+                                      (a["nombre_materia"] or "").upper(),
+                                      (a["grado_grupo"] or "").upper(),
+                                      (a["turno"] or "").upper(),
+                                      ciclo_txt,
+                                      docente_txt,
+                                  ))
         self.lbl_total.configure(text=f"{len(filas)} asignación(es)")
 
     def cargar_materias(self, filas):
         self.tree_mat.delete(*self.tree_mat.get_children())
-        for m in filas:
-            self.tree_mat.insert("", "end", iid=str(m["id_materia"]), values=(m["nombre_materia"], m["asignaciones"]))
+        for idx, m in enumerate(filas):
+            cebra = "par" if idx % 2 == 0 else "impar"
+            self.tree_mat.insert("", "end", iid=str(m["id_materia"]), tags=(cebra,),
+                                 values=((m["nombre_materia"] or "").upper(), m["asignaciones"]))
 
 
 class AsignacionFormView(tk.Toplevel, MensajesMixin):
     def __init__(self, parent, titulo: str, grupos: list[str], materias: list[str], docentes: list[str],
                  resumen: str | None = None):
         super().__init__(parent)
+        self.withdraw()
         self.title(titulo)
         self.resizable(False, False)
         self.transient(parent)
         self.edicion = resumen is not None
-        marco = ttk.Frame(self, padding=16)
+        marco = ttk.Frame(self, padding=18)
         marco.pack(fill="both", expand=True)
         fila = 0
         if self.edicion:
@@ -152,6 +168,9 @@ class AsignacionFormView(tk.Toplevel, MensajesMixin):
             self.btn_otra.pack(side="left", padx=(0, 6))
         self.btn_cancelar = ttk.Button(pie, text="Cancelar")
         self.btn_cancelar.pack(side="left")
+
+        centrar_ventana(self, parent)
+        self.deiconify()
         self.grab_set()
 
     def vincular(self, ctrl):

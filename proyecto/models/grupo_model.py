@@ -5,6 +5,31 @@ from models.conexion import BaseModel
 MODALIDADES = ("SEMESTRAL", "CUATRIMESTRAL")
 TURNOS = ("MATUTINO", "VESPERTINO", "SABATINO")
 
+_DESC_CUATRIMESTRE = {
+    "1": "CUATRIMESTRE 1 (ENE - ABR)",
+    "2": "CUATRIMESTRE 2 (MAY - AGO)",
+    "3": "CUATRIMESTRE 3 (SEP - DIC)",
+}
+_DESC_SEMESTRE = {
+    "1": "SEMESTRE 1 (ENE - JUN)",
+    "2": "SEMESTRE 2 (AGO - DIC)",
+}
+
+
+def formatear_ciclo(ciclo: str | None, modalidad: str | None = None) -> str:
+    """Convierte códigos como '2026-2' en '2026-2 · CUATRIMESTRE 2 (MAY - AGO)'."""
+    raw = (ciclo or "").strip().upper()
+    if not raw:
+        return "SIN CICLO"
+    if "-" in raw:
+        anio, periodo = raw.split("-", 1)
+        mod = (modalidad or "").upper()
+        if mod == "SEMESTRAL" and periodo in _DESC_SEMESTRE:
+            return f"{raw} · {_DESC_SEMESTRE[periodo]}"
+        if periodo in _DESC_CUATRIMESTRE:
+            return f"{raw} · {_DESC_CUATRIMESTRE[periodo]}"
+    return raw
+
 
 class GrupoModel(BaseModel):
     _COLS = ("clave_institucion", "clave_carrera", "cct", "nivel_educativo", "numero_acuerdo_rvoe",
@@ -17,10 +42,7 @@ class GrupoModel(BaseModel):
         d = {c: datos.get(c) for c in self._COLS}
         for c, v in d.items():
             if isinstance(v, str):
-                d[c] = v.strip() or None
-        for c in ("grado_grupo", "cct", "clave_institucion", "clave_carrera"):
-            if d[c]:
-                d[c] = d[c].upper()
+                d[c] = v.strip().upper() or None
         if d["modalidad_educativa"] not in MODALIDADES:
             raise ValueError(f"Modalidad inválida: {', '.join(MODALIDADES)}.")
         if d["turno"] not in TURNOS:

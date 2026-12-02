@@ -4,10 +4,12 @@ from models.conexion import BaseModel
 
 ROLES = ("ADMINISTRADOR", "ADMINISTRATIVO")
 _PATRON_USERNAME = re.compile(r"^[A-Za-z0-9._-]{4,50}$")
+_TIENE_LETRA = re.compile(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]")
+_TIENE_NUMERO = re.compile(r"\d")
 
 
 class Seguridad:
-    """Sin hash: guarda y verifica la contraseña en texto plano."""
+    """Guarda y verifica la contraseña."""
 
     @classmethod
     def hashear(cls, password: str) -> str:
@@ -22,8 +24,10 @@ class UsuarioModel(BaseModel):
 
     @staticmethod
     def _validar_password(password: str) -> None:
-        if len(password) < 4:
-            raise ValueError("La contraseña debe tener al menos 4 caracteres.")
+        if len(password) < 8:
+            raise ValueError("La contraseña debe tener al menos 8 caracteres.")
+        if not _TIENE_LETRA.search(password) or not _TIENE_NUMERO.search(password):
+            raise ValueError("La contraseña debe incluir al menos una letra y un número.")
 
     def es_admin(self, id_usuario: int | None) -> bool:
         return self._es_admin_activo(id_usuario)
@@ -88,8 +92,15 @@ class UsuarioModel(BaseModel):
             raise ValueError("Es el único ADMINISTRADOR activo: el sistema no puede quedarse sin uno.")
         return self._execute("UPDATE ipr.usuarios SET rol = %s WHERE id_usuario = %s", (rol, id_usuario)) > 0
 
-    def restablecer_password(self, id_usuario: int, nueva: str, id_usuario_admin: int) -> bool:
+    def restablecer_password(self, id_usuario: int, actual: str, nueva: str, id_usuario_admin: int) -> bool:
         self._exigir_admin(id_usuario_admin, "restablecer contraseñas")
+        fila = self._fetch_one("SELECT password_hash FROM ipr.usuarios WHERE id_usuario = %s", (id_usuario,))
+        if not fila:
+            raise ValueError("La cuenta seleccionada no existe.")
+        if not Seguridad.verificar(actual, fila["password_hash"]):
+            raise ValueError("La contraseña actual es incorrecta.")
+        if actual == nueva:
+            raise ValueError("La nueva contraseña debe ser diferente a la actual.")
         self._validar_password(nueva)
         return self._execute("UPDATE ipr.usuarios SET password_hash = %s WHERE id_usuario = %s",
                              (Seguridad.hashear(nueva), id_usuario)) > 0

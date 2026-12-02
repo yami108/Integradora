@@ -3,17 +3,18 @@ from tkinter import ttk
 
 from views.mensajes import MensajesMixin
 from views.shell_view import MODULOS, SOLO_ADMIN
-from views.theme import NAVY, ORO, PAGE, ROJO, VERDE, WHITE, fuente
+from views.theme import (BORDER_SUAVE, INK, MUTED, NAVY, ORO, PAGE, ROJO,
+                         VERDE, WHITE, fuente, rect_redondeado)
 
-TARJETAS_ESTILO = {
-    "pagos": (VERDE, "#116631"),
-    "alumnos": (NAVY, "#101F4D"),
-    "grupos": ("#0F766E", "#0B5852"),
-    "academico": ("#D97706", "#B45309"),
-    "personal": ("#0284C7", "#0369A1"),
-    "usuarios": (ROJO, "#9B1620"),
-    "solicitudes": ("#475569", "#334155"),
-    "reportes": ("#6D28D9", "#5B21B6"),
+TARJETAS_INFO = {
+    "pagos": (VERDE, "#DCFCE7", "Cobro de colegiaturas, inscripciones y emisión de folios."),
+    "alumnos": (NAVY, "#DBEAFE", "Expediente escolar, matrículas, grupos y estatus."),
+    "grupos": ("#0F766E", "#CCFBF1", "Apertura de grupos, turnos y periodos cuatrimestrales."),
+    "academico": ("#D97706", "#FEF3C7", "Catálogo de materias y carga horaria de docentes."),
+    "personal": ("#0284C7", "#E0F2FE", "Docentes, directivos, administrativos y expedientes."),
+    "usuarios": (ROJO, "#FEE2E2", "Cuentas de acceso al sistema y permisos por rol."),
+    "solicitudes": ("#475569", "#F1F5F9", "Autorizaciones de horario extendido para captura."),
+    "reportes": ("#6D28D9", "#EDE9FE", "Adeudos por grupo, corte de caja y exportación PDF."),
 }
 
 
@@ -21,8 +22,15 @@ class DashboardView(ttk.Frame, MensajesMixin):
     COLUMNAS = 2
 
     def __init__(self, parent, nombre: str, rol: str, es_admin: bool):
-        super().__init__(parent, padding=(6, 4))
+        super().__init__(parent, padding=(8, 6))
         self._destinos: dict = {}
+
+        encabezado = tk.Frame(self, bg=PAGE)
+        encabezado.pack(fill="x", padx=8, pady=(2, 10))
+        tk.Label(encabezado, text=f"Bienvenido, {nombre}", font=fuente(14, "bold"),
+                 bg=PAGE, fg=INK).pack(anchor="w")
+        tk.Label(encabezado, text="Selecciona un módulo para comenzar a trabajar.",
+                 font=fuente(9), bg=PAGE, fg=MUTED).pack(anchor="w", pady=(2, 0))
 
         rejilla = tk.Frame(self, bg=PAGE)
         rejilla.pack(fill="both", expand=True)
@@ -47,34 +55,59 @@ class DashboardView(ttk.Frame, MensajesMixin):
             self._tile(rejilla, i, clave, titulo, icono)
 
     def _tile(self, rejilla, indice: int, clave: str, titulo: str, icono: str):
-        bg_principal, bg_franja = TARJETAS_ESTILO.get(clave, (NAVY, "#101F4D"))
+        acento, fondo_icono, desc = TARJETAS_INFO.get(
+            clave, (NAVY, "#DBEAFE", "Acceder al módulo.")
+        )
 
-        card = tk.Frame(rejilla, bg=bg_principal, cursor="hand2")
-        card.grid(row=indice // self.COLUMNAS, column=indice % self.COLUMNAS, sticky="nsew", padx=10, pady=10)
+        canvas = tk.Canvas(rejilla, bg=PAGE, highlightthickness=0, cursor="hand2")
+        canvas.grid(row=indice // self.COLUMNAS, column=indice % self.COLUMNAS,
+                    sticky="nsew", padx=8, pady=7)
 
-        cuerpo = tk.Frame(card, bg=bg_principal, padx=22, pady=18)
-        cuerpo.pack(fill="both", expand=True)
+        estado = {"hover": False}
 
-        lbl_tit = tk.Label(cuerpo, text=titulo, font=fuente(15, "bold"), bg=bg_principal, fg=WHITE, anchor="w")
-        lbl_tit.pack(side="left", anchor="nw")
+        def _dibujar(_evento=None):
+            canvas.delete("all")
+            w = canvas.winfo_width()
+            h = canvas.winfo_height()
+            if w < 20 or h < 20:
+                return
+            borde = acento if estado["hover"] else BORDER_SUAVE
+            fondo = "#F8FAFC" if estado["hover"] else WHITE
 
-        lbl_ico = tk.Label(cuerpo, text=icono, font=("Segoe UI Emoji", 30), bg=bg_principal, fg=WHITE)
-        lbl_ico.pack(side="right", anchor="ne")
+            # Tarjeta con esquinas redondeadas suaves
+            rect_redondeado(canvas, 1, 1, w - 2, h - 2, 14, borde)
+            rect_redondeado(canvas, 2, 2, w - 4, h - 4, 13, fondo)
 
-        franja = tk.Frame(card, bg=bg_franja, padx=22, pady=8)
-        franja.pack(fill="x", side="bottom")
+            # Pastilla redondeada para el icono
+            tam_ico = min(52, max(40, h - 44))
+            ix, iy = 20, (h - tam_ico) // 2
+            rect_redondeado(canvas, ix, iy, tam_ico, tam_ico, 12, fondo_icono)
+            canvas.create_text(ix + tam_ico // 2, iy + tam_ico // 2, text=icono,
+                               font=("Segoe UI Emoji", 18), fill=acento)
 
-        lbl_acc = tk.Label(franja, text="Abrir módulo", font=fuente(9, "bold"), bg=bg_franja, fg=WHITE)
-        lbl_acc.pack(side="left")
+            # Título y descripción limpia
+            tx = ix + tam_ico + 16
+            canvas.create_text(tx, h // 2 - 12, text=titulo, font=fuente(12, "bold"),
+                               fill=INK, anchor="w")
+            canvas.create_text(tx, h // 2 + 12, text=desc, font=fuente(9),
+                               fill=MUTED, anchor="w", width=max(140, w - tx - 44))
 
-        lbl_arr = tk.Label(franja, text="›", font=fuente(13, "bold"), bg=bg_franja, fg=ORO)
-        lbl_arr.pack(side="right")
+            # Flecha discreta a la derecha
+            canvas.create_text(w - 22, h // 2, text="›", font=fuente(16, "bold"),
+                               fill=acento if estado["hover"] else ORO)
 
-        todos = (card, cuerpo, lbl_tit, lbl_ico, franja, lbl_acc, lbl_arr)
-        for w in todos:
-            w.bind("<Button-1>", lambda _e, c=clave: self._destinos[c]())
-            w.bind("<Enter>", lambda _e, f=card, col=bg_franja: f.configure(bg=col))
-            w.bind("<Leave>", lambda _e, f=card, col=bg_principal: f.configure(bg=col))
+        def _entrar(_e):
+            estado["hover"] = True
+            _dibujar()
+
+        def _salir(_e):
+            estado["hover"] = False
+            _dibujar()
+
+        canvas.bind("<Configure>", _dibujar)
+        canvas.bind("<Enter>", _entrar)
+        canvas.bind("<Leave>", _salir)
+        canvas.bind("<Button-1>", lambda _e, c=clave: self._destinos[c]())
 
     def vincular(self, destinos: dict):
         self._destinos = destinos

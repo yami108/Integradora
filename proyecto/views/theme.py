@@ -11,30 +11,33 @@ try:
 except ImportError:
     HAS_PIL = False
 
-# Paleta institucional IPR Durango
-NAVY = "#182D6B"
-NAVY_OSCURO = "#101F4D"
-TOPBAR_BG = "#162A63"
-SIDEBAR_BG = "#12214D"
-SIDEBAR_HOVER = "#1C3270"
-SIDEBAR_ACTIVO = "#25418F"
-ORO = "#F5B800"
-ROJO = "#C81E2B"
-ROJO_OSCURO = "#9B1620"
+# Paleta institucional IPR Durango (limpia, sobria y con mejor contraste)
+NAVY = "#1E3A8A"
+NAVY_OSCURO = "#172554"
+NAVY_CLARO = "#2563EB"
+TOPBAR_BG = "#172554"
+SIDEBAR_BG = "#15224B"
+SIDEBAR_HOVER = "#1E3370"
+SIDEBAR_ACTIVO = "#27438F"
+ORO = "#F59E0B"
+ROJO = "#DC2626"
+ROJO_OSCURO = "#991B1B"
 VERDE = "#15803D"
 
 INK = "#0F172A"
 MUTED = "#64748B"
 PLACEHOLDER_COLOR = "#94A3B8"
-PAGE = "#F4F6F9"
-SIDEBAR = "#12214D"
+PAGE = "#F1F5F9"
+SIDEBAR = "#15224B"
 WHITE = "#FFFFFF"
 GREEN = "#15803D"
-RED = "#C81E2B"
-RED_OSCURO = "#9B1620"
+RED = "#DC2626"
+RED_OSCURO = "#991B1B"
 BORDER = "#CBD5E1"
+BORDER_SUAVE = "#E2E8F0"
 FIELD = "#F8FAFC"
-SELECCION = "#E0E7FF"
+FILA_PAR = "#F8FAFC"
+SELECCION = "#DBEAFE"
 FUENTE = "Segoe UI"
 
 
@@ -43,38 +46,56 @@ def fuente(tamano: int = 9, peso: str = "normal") -> tuple[str, int, str]:
 
 
 def centrar_ventana(ventana: tk.Toplevel | tk.Tk, padre: tk.Misc | None = None) -> None:
-    """Centra cualquier ventana emergente en medio de la ventana principal."""
+    """Centra cualquier ventana emergente exactamente en medio de la ventana principal o pantalla."""
     try:
         ventana.update_idletasks()
         w = max(ventana.winfo_reqwidth(), ventana.winfo_width())
         h = max(ventana.winfo_reqheight(), ventana.winfo_height())
+        sw = ventana.winfo_screenwidth()
+        sh = ventana.winfo_screenheight()
+
         if padre is not None and padre.winfo_exists():
             raiz = padre.winfo_toplevel()
+            raiz.update_idletasks()
             px, py = raiz.winfo_rootx(), raiz.winfo_rooty()
             pw, ph = raiz.winfo_width(), raiz.winfo_height()
-            x = px + max(0, (pw - w) // 2)
-            y = py + max(0, (ph - h) // 2)
+            if pw > 200 and ph > 200:
+                x = px + (pw - w) // 2
+                y = py + (ph - h) // 2
+            else:
+                x = (sw - w) // 2
+                y = (sh - h) // 2
         else:
-            x = max(0, (ventana.winfo_screenwidth() - w) // 2)
-            y = max(0, (ventana.winfo_screenheight() - h) // 2)
+            x = (sw - w) // 2
+            y = (sh - h) // 2
+
+        x = max(12, min(x, sw - w - 12))
+        y = max(12, min(y, sh - h - 48))
         ventana.geometry(f"+{x}+{y}")
     except tk.TclError:
         pass
+
+
+def aplicar_cebra(tree: ttk.Treeview) -> None:
+    """Aplica filas alternadas suaves para mejorar la lectura de tablas."""
+    tree.tag_configure("par", background=FILA_PAR)
+    tree.tag_configure("impar", background=WHITE)
 
 
 def cargar_logo(ancho: int, alto: int):
     if not HAS_PIL:
         return None
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for nombre in ("logo-ipr.jpg", "logo-ipr.jpeg", "logo-ipr.png"):
-        ruta = os.path.join(base_dir, nombre)
-        if os.path.exists(ruta):
-            try:
-                img = Image.open(ruta).convert("RGBA")
-                img.thumbnail((ancho, alto), Image.Resampling.LANCZOS)
-                return ImageTk.PhotoImage(img)
-            except Exception:
-                return None
+    for carpeta in ("assets", ""):
+        for nombre in ("logo-ipr.jpg", "logo-ipr.jpeg", "logo-ipr.png"):
+            ruta = os.path.join(base_dir, carpeta, nombre) if carpeta else os.path.join(base_dir, nombre)
+            if os.path.exists(ruta):
+                try:
+                    img = Image.open(ruta).convert("RGBA")
+                    img.thumbnail((ancho, alto), Image.Resampling.LANCZOS)
+                    return ImageTk.PhotoImage(img)
+                except Exception:
+                    return None
     return None
 
 
@@ -132,6 +153,53 @@ _REGLAS_VALIDACION = {
 }
 
 
+def _fecha_parcial_posible(texto: str) -> tuple[bool, str]:
+    """Valida mientras el usuario escribe una fecha dd/mm/aaaa e impide días/meses imposibles."""
+    if len(texto) > 10:
+        return False, "Máximo 10 caracteres (dd/mm/aaaa)."
+    partes = texto.split("/")
+    if len(partes) > 3:
+        return False, "Formato dd/mm/aaaa."
+
+    dia_s = partes[0]
+    if len(dia_s) > 2 or (dia_s and not dia_s.isdigit()):
+        return False, "Día inválido."
+    if len(dia_s) == 1 and int(dia_s) > 3:
+        return False, "El día no puede empezar con mayor a 3."
+    if len(dia_s) == 2:
+        dia = int(dia_s)
+        if dia < 1 or dia > 31:
+            return False, "Día inválido (01 a 31)."
+
+    if len(partes) >= 2:
+        mes_s = partes[1]
+        if len(mes_s) > 2 or (mes_s and not mes_s.isdigit()):
+            return False, "Mes inválido."
+        if len(mes_s) == 1 and int(mes_s) > 1:
+            return False, "El mes debe ir de 01 a 12."
+        if len(mes_s) == 2:
+            mes = int(mes_s)
+            if mes < 1 or mes > 12:
+                return False, "Mes inválido (01 a 12)."
+            dia = int(dia_s)
+            max_dias = {1: 31, 2: 29, 3: 31, 4: 30, 5: 31, 6: 30,
+                        7: 31, 8: 31, 9: 30, 10: 31, 11: 30, 12: 31}[mes]
+            if dia > max_dias:
+                return False, f"Ese mes no tiene día {dia:02d}."
+
+    if len(partes) == 3:
+        anio_s = partes[2]
+        if len(anio_s) > 4 or (anio_s and not anio_s.isdigit()):
+            return False, "Año inválido."
+        if len(anio_s) == 4:
+            try:
+                datetime.strptime(texto, "%d/%m/%Y")
+            except ValueError:
+                return False, "Esa fecha no existe en el calendario."
+
+    return True, ""
+
+
 def vincular_validacion(
     entry: ttk.Entry | ttk.Spinbox,
     variable: tk.StringVar,
@@ -143,19 +211,46 @@ def vincular_validacion(
     es_fecha: bool = False,
 ) -> callable:
     """
-    Bloquea físicamente cualquier tecla que no corresponda al tipo de campo
-    y valida longitud, obligatoriedad y formato de fecha antes de guardar.
+    Bloquea físicamente cualquier tecla que no corresponda al tipo de campo,
+    pone diagonales automáticas en fechas y valida antes de guardar.
     """
     patron, msg_formato = _REGLAS_VALIDACION.get(tipo, _REGLAS_VALIDACION["texto"])
+    actualizando_fecha = False
 
-    def _al_teclear(propuesto: str) -> bool:
+    def _al_teclear(propuesto: str, accion: str) -> bool:
+        if actualizando_fecha:
+            return True
         if propuesto == "":
             if label_error:
                 label_error.configure(text="")
             return True
+        if es_fecha:
+            ok, msg = _fecha_parcial_posible(propuesto)
+            if not ok:
+                if label_error:
+                    label_error.configure(text=msg)
+                entry.bell()
+                return False
+            if label_error:
+                label_error.configure(text="")
+            if accion == "1" and len(propuesto) in (2, 5) and not propuesto.endswith("/"):
+                def _poner_barra():
+                    nonlocal actualizando_fecha
+                    actualizando_fecha = True
+                    try:
+                        val = variable.get()
+                        if len(val) in (2, 5) and not val.endswith("/"):
+                            variable.set(val + "/")
+                            entry.icursor("end")
+                    finally:
+                        actualizando_fecha = False
+                entry.after_idle(_poner_barra)
+            return True
+
         if max_len and len(propuesto) > max_len:
             if label_error:
                 label_error.configure(text=f"Máximo {max_len} caracteres.")
+            entry.bell()
             return False
         if not patron.match(propuesto):
             if label_error:
@@ -166,7 +261,7 @@ def vincular_validacion(
             label_error.configure(text="")
         return True
 
-    vcmd = (entry.register(_al_teclear), "%P")
+    vcmd = (entry.register(_al_teclear), "%P", "%d")
     entry.configure(validate="key", validatecommand=vcmd)
 
     def _validar(_evento=None) -> bool:
@@ -227,8 +322,8 @@ def aplicar_tema(root: tk.Misc) -> None:
     s.theme_use("clam")
     s.configure(".", background=PAGE, foreground=INK, font=fuente(9))
 
-    s.configure("TLabelframe", background=WHITE, bordercolor=BORDER, lightcolor=BORDER, darkcolor=BORDER,
-                borderwidth=1, relief="solid")
+    s.configure("TLabelframe", background=WHITE, bordercolor=BORDER_SUAVE, lightcolor=BORDER_SUAVE,
+                darkcolor=BORDER_SUAVE, borderwidth=1, relief="solid")
     s.configure("TLabelframe.Label", background=WHITE, foreground=NAVY, font=fuente(9, "bold"))
     for clase in ("TFrame", "TLabel", "TCheckbutton", "TRadiobutton"):
         s.configure(f"Card.{clase}", background=WHITE)
@@ -236,27 +331,27 @@ def aplicar_tema(root: tk.Misc) -> None:
 
     campo = dict(fieldbackground=WHITE, foreground=INK, bordercolor=BORDER, lightcolor=BORDER, darkcolor=BORDER,
                  borderwidth=1)
-    s.configure("TEntry", padding=(8, 6), **campo)
-    s.configure("TCombobox", padding=(7, 5), arrowcolor=NAVY, **campo)
-    s.configure("TSpinbox", padding=(7, 5), arrowcolor=NAVY, **campo)
+    s.configure("TEntry", padding=(9, 6), **campo)
+    s.configure("TCombobox", padding=(8, 5), arrowcolor=NAVY, **campo)
+    s.configure("TSpinbox", padding=(8, 5), arrowcolor=NAVY, **campo)
     for w in ("TEntry", "TCombobox", "TSpinbox"):
         s.map(w, fieldbackground=[("disabled", FIELD), ("readonly", WHITE)], foreground=[("disabled", MUTED)],
-              bordercolor=[("focus", NAVY)])
-    s.configure("Login.TEntry", padding=(8, 6), fieldbackground=WHITE, foreground=INK, bordercolor=BORDER,
+              bordercolor=[("focus", NAVY_CLARO)])
+    s.configure("Login.TEntry", padding=(9, 6), fieldbackground=WHITE, foreground=INK, bordercolor=BORDER,
                 darkcolor=BORDER, lightcolor=BORDER, borderwidth=1, relief="solid")
 
-    s.configure("Treeview", background=WHITE, fieldbackground=WHITE, foreground=INK, rowheight=30,
-                bordercolor=BORDER, lightcolor=BORDER, darkcolor=BORDER, font=fuente(9))
-    s.configure("Treeview.Heading", background=NAVY, foreground=WHITE, font=fuente(9, "bold"), padding=(8, 8),
+    s.configure("Treeview", background=WHITE, fieldbackground=WHITE, foreground=INK, rowheight=32,
+                bordercolor=BORDER_SUAVE, lightcolor=BORDER_SUAVE, darkcolor=BORDER_SUAVE, font=fuente(9))
+    s.configure("Treeview.Heading", background=NAVY, foreground=WHITE, font=fuente(9, "bold"), padding=(10, 9),
                 relief="flat")
-    s.map("Treeview", background=[("selected", SELECCION)], foreground=[("selected", NAVY)])
+    s.map("Treeview", background=[("selected", SELECCION)], foreground=[("selected", NAVY_OSCURO)])
     s.map("Treeview.Heading", background=[("active", NAVY_OSCURO)])
 
-    base = dict(padding=(12, 7), font=fuente(9, "bold"), borderwidth=1, focusthickness=0)
+    base = dict(padding=(14, 7), font=fuente(9, "bold"), borderwidth=1, focusthickness=0)
     s.configure("TButton", background=WHITE, foreground=NAVY, bordercolor=BORDER, lightcolor=WHITE,
                 darkcolor=WHITE, **base)
     s.map("TButton", background=[("active", SELECCION), ("disabled", FIELD)], foreground=[("disabled", MUTED)])
-    s.configure("TMenubutton", background=WHITE, foreground=NAVY, bordercolor=BORDER, padding=(12, 7),
+    s.configure("TMenubutton", background=WHITE, foreground=NAVY, bordercolor=BORDER, padding=(14, 7),
                 font=fuente(9, "bold"), arrowcolor=NAVY)
     s.map("TMenubutton", background=[("active", SELECCION), ("disabled", FIELD)])
 
@@ -271,7 +366,7 @@ def aplicar_tema(root: tk.Misc) -> None:
     s.configure("TNotebook.Tab", background="#E2E8F0", foreground=MUTED, padding=(16, 8), font=fuente(9, "bold"),
                 borderwidth=0)
     s.map("TNotebook.Tab", background=[("selected", WHITE)], foreground=[("selected", NAVY)])
-    s.configure("TSeparator", background=BORDER)
+    s.configure("TSeparator", background=BORDER_SUAVE)
 
 
 _ESTILO_TARJETA = {"TFrame": "Card.TFrame", "TLabel": "Card.TLabel",
@@ -291,13 +386,15 @@ def pintar_tarjetas(raiz: tk.Misc, dentro: bool = False) -> None:
 
 
 def tarjeta(parent: tk.Misc, **kwargs) -> tk.Frame:
-    return tk.Frame(parent, bg=WHITE, highlightbackground=BORDER, highlightthickness=1, **kwargs)
+    return tk.Frame(parent, bg=WHITE, highlightbackground=BORDER_SUAVE, highlightthickness=1, **kwargs)
 
 
 def encabezado_modulo(parent: tk.Misc, titulo: str, subtitulo: str = "") -> tk.Frame:
-    """Barra compacta de acciones superiores (sin textos largos redundantes)."""
+    """Barra compacta de acciones superiores."""
     marco = tk.Frame(parent, bg=PAGE)
     marco.pack(fill="x", pady=(0, 8))
+    if subtitulo:
+        tk.Label(marco, text=subtitulo, font=fuente(9), bg=PAGE, fg=MUTED).pack(side="left", pady=4)
     marco.acciones = tk.Frame(marco, bg=PAGE)
     marco.acciones.pack(side="right")
     return marco
@@ -324,7 +421,7 @@ class BotonRedondeado(tk.Canvas):
 
     def _dibujar(self, fondo: str) -> None:
         self.delete("all")
-        rect_redondeado(self, 0, 0, self._ancho, self._alto, 8, fondo)
+        rect_redondeado(self, 0, 0, self._ancho, self._alto, 10, fondo)
         self.create_text(self._ancho // 2, self._alto // 2, text=self._texto, font=fuente(10, "bold"),
                          fill=WHITE if self._activo else NAVY)
 

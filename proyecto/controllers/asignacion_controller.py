@@ -1,4 +1,5 @@
 from controllers.base_controller import BaseController, manejar_errores
+from models.grupo_model import formatear_ciclo
 from views.asignaciones_view import AsignacionFormView
 
 
@@ -26,13 +27,13 @@ class AsignacionController(BaseController):
     # ---------- etiquetas ----------
     @staticmethod
     def _etiqueta_grupo(g: dict) -> str:
-        ciclo = g["ciclo_escolar"] or g["anio_escolar"] or "sin ciclo"
+        ciclo = formatear_ciclo(g["ciclo_escolar"] or g["anio_escolar"], g.get("modalidad_educativa"))
         return f"{g['grado_grupo']} · {g['turno']} · {g['modalidad_educativa']} · {ciclo}"
 
     @staticmethod
     def _nombre_docente(d: dict) -> str:
-        nombre = f"{d['primer_apellido']} {d['segundo_apellido'] or ''} {d['nombre']}".replace("  ", " ")
-        return nombre if d["estatus"] else f"{nombre} (inactivo)"
+        nombre = f"{d['primer_apellido']} {d['segundo_apellido'] or ''} {d['nombre']}".replace("  ", " ").upper()
+        return nombre if d["estatus"] else f"{nombre} (INACTIVO)"
 
     # ---------- carga ----------
     @manejar_errores
@@ -79,7 +80,7 @@ class AsignacionController(BaseController):
         self.sesion.requiere_sesion()
         self._cargar_catalogos()
         if not self._grupos:
-            raise ValueError("No hay grupos. Créelos en Alumnos → 'Nuevo grupo'.")
+            raise ValueError("No hay grupos. Créelos en Grupos.")
         if not self._materias:
             raise ValueError("No hay materias. Regístrelas en la pestaña 'Catálogo de materias'.")
         if not self._docentes_activos:
@@ -88,7 +89,7 @@ class AsignacionController(BaseController):
         self._form = AsignacionFormView(
             self.view.winfo_toplevel(), "Nueva asignación",
             [self._etiqueta_grupo(g) for g in self._grupos],
-            [m["nombre_materia"] for m in self._materias],
+            [m["nombre_materia"].upper() for m in self._materias],
             [self._nombre_docente(d) for d in self._docentes_activos])
         self._form.vincular(self)
 
@@ -170,7 +171,7 @@ class AsignacionController(BaseController):
         nombre = self.view.pedir_texto("Nueva materia", "Nombre de la materia:")
         if nombre is None:
             return
-        self.materia_model.crear(nombre, self.sesion.id_usuario)
+        self.materia_model.crear(nombre.strip().upper(), self.sesion.id_usuario)
         self._refrescar()
 
     @manejar_errores
@@ -180,7 +181,7 @@ class AsignacionController(BaseController):
         nombre = self.view.pedir_texto("Renombrar materia", "Nuevo nombre:", m["nombre_materia"])
         if nombre is None:
             return
-        self.materia_model.renombrar(m["id_materia"], nombre, self.sesion.id_usuario)
+        self.materia_model.renombrar(m["id_materia"], nombre.strip().upper(), self.sesion.id_usuario)
         self._refrescar()
 
     @manejar_errores

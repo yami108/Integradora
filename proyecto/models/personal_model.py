@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass, asdict
 from typing import Optional
 
@@ -6,6 +7,7 @@ from models.conexion import BaseModel
 TIPOS_PERSONAL = ("DOCENTE", "ADMINISTRATIVO", "DIRECTIVO")
 CAMPOS_URL = ("curriculum_url", "acta_nacimiento_url", "ine_url", "titulo_url",
               "cedula_profesional_url", "comprobante_domicilio_url")
+_PATRON_NOMBRE = re.compile(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s.'-]+$")
 
 
 @dataclass
@@ -28,8 +30,10 @@ class Personal:
     def validar(self) -> None:
         for campo in ("segundo_apellido", *CAMPOS_URL):
             setattr(self, campo, (getattr(self, campo) or "").strip() or None)
-        self.nombre = self.nombre.strip()
-        self.primer_apellido = self.primer_apellido.strip()
+        self.nombre = " ".join(self.nombre.split()).upper()
+        self.primer_apellido = " ".join(self.primer_apellido.split()).upper()
+        if self.segundo_apellido:
+            self.segundo_apellido = " ".join(self.segundo_apellido.split()).upper()
         self.curp = self.curp.strip().upper()
         self.rfc = self.rfc.strip().upper()
         self.tipo_personal = self.tipo_personal.strip().upper()
@@ -39,6 +43,10 @@ class Personal:
             raise ValueError(f"Tipo de personal inválido. Opciones: {', '.join(TIPOS_PERSONAL)}")
         if not self.nombre or not self.primer_apellido:
             raise ValueError("Nombre y primer apellido son obligatorios.")
+        for valor, etiqueta in ((self.nombre, "El nombre"), (self.primer_apellido, "El primer apellido"),
+                                (self.segundo_apellido, "El segundo apellido")):
+            if valor and not _PATRON_NOMBRE.match(valor):
+                raise ValueError(f"{etiqueta} solo puede contener letras y espacios.")
         if max(len(self.nombre), len(self.primer_apellido), len(self.segundo_apellido or "")) > 150:
             raise ValueError("Los nombres y apellidos no pueden exceder 150 caracteres.")
         if len(self.curp) != 18 or not self.curp.isalnum():

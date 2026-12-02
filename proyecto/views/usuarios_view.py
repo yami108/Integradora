@@ -1,8 +1,125 @@
+import re
 import tkinter as tk
-from tkinter import ttk, simpledialog
+from tkinter import ttk
 
 from views.mensajes import MensajesMixin
-from views.theme import PAGE, ROJO, encabezado_modulo, fuente, tarjeta, vincular_validacion
+from views.theme import (PAGE, ROJO, aplicar_cebra, centrar_ventana,
+                         encabezado_modulo, fuente, tarjeta, vincular_validacion)
+
+_TIENE_LETRA = re.compile(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]")
+_TIENE_NUMERO = re.compile(r"\d")
+
+
+class RestablecerPasswordDialog(tk.Toplevel, MensajesMixin):
+    """Ventana modal centrada que pide contraseña anterior y valida la nueva (8+ chars, letras y números)."""
+
+    def __init__(self, parent, username: str):
+        super().__init__(parent)
+        self.withdraw()
+        self.title(f"Cambiar contraseña — {username}")
+        self.resizable(False, False)
+        self.transient(parent)
+        self.resultado: dict | None = None
+
+        marco = ttk.Frame(self, padding=18)
+        marco.pack(fill="both", expand=True)
+
+        self.var_actual = tk.StringVar()
+        self.var_nueva = tk.StringVar()
+        self.var_conf = tk.StringVar()
+        self.var_mostrar = tk.BooleanVar(value=False)
+
+        ttk.Label(marco, text=f"Cuenta: {username}", font=fuente(10, "bold")).grid(
+            row=0, column=0, columnspan=2, sticky="w", pady=(0, 8)
+        )
+
+        ttk.Label(marco, text="Contraseña actual *").grid(row=1, column=0, sticky="w", pady=(4, 0))
+        self.ent_actual = ttk.Entry(marco, textvariable=self.var_actual, show="•", width=30)
+        self.ent_actual.grid(row=1, column=1, sticky="w", pady=(4, 0))
+        self.err_actual = tk.Label(marco, text="", font=fuente(8), bg=PAGE, fg=ROJO)
+        self.err_actual.grid(row=2, column=1, sticky="w")
+
+        ttk.Label(marco, text="Nueva contraseña *").grid(row=3, column=0, sticky="w", pady=(4, 0))
+        self.ent_nueva = ttk.Entry(marco, textvariable=self.var_nueva, show="•", width=30)
+        self.ent_nueva.grid(row=3, column=1, sticky="w", pady=(4, 0))
+        self.err_nueva = tk.Label(marco, text="", font=fuente(8), bg=PAGE, fg=ROJO)
+        self.err_nueva.grid(row=4, column=1, sticky="w")
+
+        ttk.Label(marco, text="Confirmar nueva *").grid(row=5, column=0, sticky="w", pady=(4, 0))
+        self.ent_conf = ttk.Entry(marco, textvariable=self.var_conf, show="•", width=30)
+        self.ent_conf.grid(row=5, column=1, sticky="w", pady=(4, 0))
+        self.err_conf = tk.Label(marco, text="", font=fuente(8), bg=PAGE, fg=ROJO)
+        self.err_conf.grid(row=6, column=1, sticky="w")
+
+        ttk.Label(marco, text="Mínimo 8 caracteres, con al menos una letra y un número.",
+                  font=fuente(8), foreground="#64748B").grid(row=7, column=0, columnspan=2, sticky="w", pady=(2, 4))
+
+        ttk.Checkbutton(marco, text="Mostrar contraseñas", variable=self.var_mostrar,
+                        command=self._alternar).grid(row=8, column=1, sticky="w", pady=(0, 6))
+
+        self.var_nueva.trace_add("write", lambda *_a: self._validar_campos())
+        self.var_conf.trace_add("write", lambda *_a: self._validar_campos())
+
+        pie = ttk.Frame(marco)
+        pie.grid(row=9, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        ttk.Button(pie, text="Guardar contraseña", style="Primary.TButton", command=self._guardar).pack(side="left", padx=(0, 6))
+        ttk.Button(pie, text="Cancelar", command=self.destroy).pack(side="left")
+
+        centrar_ventana(self, parent)
+        self.deiconify()
+        self.grab_set()
+        self.ent_actual.focus_set()
+
+    def _alternar(self):
+        ch = "" if self.var_mostrar.get() else "•"
+        for ent in (self.ent_actual, self.ent_nueva, self.ent_conf):
+            ent.configure(show=ch)
+
+    def _validar_campos(self) -> bool:
+        ok = True
+        nueva = self.var_nueva.get()
+        conf = self.var_conf.get()
+
+        if nueva:
+            if len(nueva) < 8:
+                self.err_nueva.configure(text="Mínimo 8 caracteres.")
+                ok = False
+            elif not _TIENE_LETRA.search(nueva) or not _TIENE_NUMERO.search(nueva):
+                self.err_nueva.configure(text="Debe incluir letras y números.")
+                ok = False
+            else:
+                self.err_nueva.configure(text="")
+        else:
+            self.err_nueva.configure(text="")
+
+        if conf and conf != nueva:
+            self.err_conf.configure(text="Las contraseñas no coinciden.")
+            ok = False
+        else:
+            self.err_conf.configure(text="")
+        return ok
+
+    def _guardar(self):
+        actual = self.var_actual.get()
+        nueva = self.var_nueva.get()
+        conf = self.var_conf.get()
+
+        if not actual:
+            self.err_actual.configure(text="Escribe la contraseña actual.")
+            return
+        self.err_actual.configure(text="")
+
+        if not nueva:
+            self.err_nueva.configure(text="Escribe la nueva contraseña.")
+            return
+        if not self._validar_campos():
+            return
+        if nueva != conf:
+            self.err_conf.configure(text="Las contraseñas no coinciden.")
+            return
+
+        self.resultado = {"actual": actual, "nueva": nueva}
+        self.destroy()
 
 
 class UsuariosView(ttk.Frame, MensajesMixin):
@@ -22,6 +139,7 @@ class UsuariosView(ttk.Frame, MensajesMixin):
                            (150, 320, 140, 140, 80)):
             self.tree.heading(c, text=t)
             self.tree.column(c, width=w, anchor="w")
+        aplicar_cebra(self.tree)
         self.tree.tag_configure("inactivo", foreground="#888888")
 
         scroll = ttk.Scrollbar(tabla_wrap, orient="vertical", command=self.tree.yview)
@@ -50,19 +168,30 @@ class UsuariosView(ttk.Frame, MensajesMixin):
 
     def cargar(self, filas):
         self.tree.delete(*self.tree.get_children())
-        for u in filas:
+        for idx, u in enumerate(filas):
+            cebra = "par" if idx % 2 == 0 else "impar"
+            extra = () if u["estatus"] else ("inactivo",)
             rol_vis = "ADMINISTRADOR" if u["rol"] == "ADMINISTRADOR" else "ADMINISTRATIVO"
-            self.tree.insert("", "end", iid=str(u["id_usuario"]), tags=() if u["estatus"] else ("inactivo",),
-                             values=(u["username"], u["persona"], u["tipo_personal"], rol_vis,
-                                     "ACTIVA" if u["estatus"] else "INACTIVA"))
+            tipo_vis = "ADMINISTRATIVO" if u["tipo_personal"] == "SECRETARIA" else u["tipo_personal"]
+            self.tree.insert("", "end", iid=str(u["id_usuario"]), tags=(cebra, *extra),
+                             values=(
+                                 u["username"],
+                                 (u["persona"] or "").upper(),
+                                 tipo_vis.upper(),
+                                 rol_vis,
+                                 "ACTIVA" if u["estatus"] else "INACTIVA",
+                             ))
 
-    def pedir_password(self, titulo: str, mensaje: str) -> str | None:
-        return simpledialog.askstring(titulo, mensaje, show="•", parent=self)
+    def pedir_cambio_password(self, username: str) -> dict | None:
+        dlg = RestablecerPasswordDialog(self.winfo_toplevel(), username)
+        self.wait_window(dlg)
+        return dlg.resultado
 
 
 class UsuarioFormView(tk.Toplevel, MensajesMixin):
     def __init__(self, parent, etiquetas_personal: list[str], roles: tuple[str, ...]):
         super().__init__(parent)
+        self.withdraw()
         self.title("Nueva cuenta de usuario")
         self.resizable(False, False)
         self.transient(parent)
@@ -87,13 +216,13 @@ class UsuarioFormView(tk.Toplevel, MensajesMixin):
             vincular_validacion(entry_usr, self.var_usuario, err_usr, tipo="usuario", obligatorio=True, min_len=4, max_len=50)
         )
 
-        ttk.Label(marco, text="Contraseña * (mín. 4)").grid(row=3, column=0, sticky="w", pady=(6, 0))
+        ttk.Label(marco, text="Contraseña * (mín. 8)").grid(row=3, column=0, sticky="w", pady=(6, 0))
         self.entry_pass = ttk.Entry(marco, textvariable=self.var_password, show="•", width=32)
         self.entry_pass.grid(row=3, column=1, sticky="w", pady=(6, 0))
         err_pass = tk.Label(marco, text="", font=fuente(8), bg=PAGE, fg=ROJO)
         err_pass.grid(row=4, column=1, sticky="w")
         self._validadores.append(
-            vincular_validacion(self.entry_pass, self.var_password, err_pass, tipo="texto", obligatorio=True, min_len=4)
+            vincular_validacion(self.entry_pass, self.var_password, err_pass, tipo="texto", obligatorio=True, min_len=8)
         )
 
         ttk.Label(marco, text="Confirmar contraseña *").grid(row=5, column=0, sticky="w", pady=(6, 0))
@@ -117,6 +246,9 @@ class UsuarioFormView(tk.Toplevel, MensajesMixin):
         self.btn_cancelar = ttk.Button(pie, text="Cancelar")
         self.btn_guardar.pack(side="left", padx=(0, 6))
         self.btn_cancelar.pack(side="left")
+
+        centrar_ventana(self, parent)
+        self.deiconify()
         self.grab_set()
 
     def _validar_coincidencia(self) -> bool:

@@ -96,7 +96,7 @@ class ReporteModel(BaseModel):
         filas = []
         for r in self._fetch_all(sql, params):
             if not self.mes_cobrable(r["fecha_inscripcion"], r["mes"], r["ano"], calc.dia_limite):
-                continue  # el alumno aún no estaba inscrito en ese mes
+                continue
             c = calc.calcular(base, r["mes"], r["ano"], momento, True, r["fecha_inscripcion"])
             filas.append(FilaAdeudo(r["id_alumno"], r["matricula"], r["alumno"], r["id_grupo"], r["grado_grupo"],
                                     r["turno"], r["mes"], r["ano"], c.monto_base, c.dias_mora,
@@ -144,14 +144,13 @@ class ReporteModel(BaseModel):
     # =====================================================================
     def corte_caja(self, desde: date, hasta: date, id_usuario_filtro: int | None, id_solicitante: int) -> dict:
         """Ingresos = pagos con fecha_pago en el rango. Cancelaciones = pagos con fecha_cancelacion en el rango
-        (aunque el cobro sea de otro día). Neto = ingresos - cancelaciones. Un no-ADMINISTRADOR solo ve sus cobros."""
+        (aunque el cobro sea de otro día). Neto = ingresos - cancelaciones."""
         self._exigir_usuario_activo(id_solicitante)
         if desde > hasta:
             raise ValueError("La fecha inicial no puede ser posterior a la final.")
-        if not self._es_admin_activo(id_solicitante):
-            id_usuario_filtro = id_solicitante
         sql = (
-            "SELECT p.id_pago, p.folio, p.fecha_pago, a.matricula, "
+            "SELECT p.id_pago, (c.clave_concepto || p.folio::text) AS folio, c.clave_concepto, "
+            "       p.fecha_pago, a.matricula, "
             "       a.primer_apellido || ' ' || COALESCE(a.segundo_apellido || ' ', '') || a.nombre AS alumno, "
             "       c.nombre_concepto, p.mes_pagado, p.ano_pagado, p.monto_base, p.monto_recargo, p.monto_total, "
             "       u.username, p.id_usuario_recibe, p.estatus_pago, p.motivo_cancelacion, p.fecha_cancelacion, "
@@ -184,7 +183,6 @@ class ReporteModel(BaseModel):
         for p in detalle:
             fecha_cancel = None
             if p["estatus_pago"] == "CANCELADO":
-                # Registros anteriores a la migración no tienen fecha: se anulan el mismo día del cobro.
                 fecha_cancel = p.get("fecha_cancelacion") or p["fecha_pago"]
             en_cobro = ini <= p["fecha_pago"] < fin
             en_cancel = fecha_cancel is not None and ini <= fecha_cancel < fin

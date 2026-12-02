@@ -3,7 +3,8 @@ from decimal import Decimal, InvalidOperation
 from tkinter import ttk
 
 from views.mensajes import MensajesMixin
-from views.theme import INK, MUTED, NAVY, PAGE, ROJO, WHITE, fuente, tarjeta, vincular_validacion
+from views.theme import (INK, MUTED, NAVY, PAGE, ROJO, WHITE, aplicar_cebra,
+                         fuente, tarjeta, vincular_validacion)
 
 
 class TarifasAdminView(ttk.Frame, MensajesMixin):
@@ -40,6 +41,7 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
         self.tree.column("clave", width=90, anchor="center", stretch=False)
         self.tree.column("nombre", width=260, stretch=True)
         self.tree.column("monto", width=130, anchor="e", stretch=False)
+        aplicar_cebra(self.tree)
         self.tree.pack(fill="both", expand=True)
 
         pie_izq = tk.Frame(card_izq, bg=WHITE)
@@ -114,10 +116,15 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
     def cargar_conceptos(self, conceptos: list[dict]):
         self._conceptos = {c["clave_concepto"]: c for c in conceptos}
         self.tree.delete(*self.tree.get_children())
-        for c in conceptos:
+        for idx, c in enumerate(conceptos):
             self.tree.insert(
                 "", "end", iid=c["clave_concepto"],
-                values=(c["clave_concepto"], c["nombre_concepto"], f"${Decimal(c['monto_base']):,.2f}"),
+                tags=("par" if idx % 2 == 0 else "impar",),
+                values=(
+                    c["clave_concepto"].upper(),
+                    c["nombre_concepto"].upper(),
+                    f"${Decimal(c['monto_base']):,.2f}",
+                ),
             )
 
     def _al_seleccionar(self):
@@ -127,7 +134,7 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
         c = self._conceptos.get(sel[0])
         if c:
             self.var_clave_edit.set(c["clave_concepto"])
-            self.var_nombre_edit.set(f"{c['clave_concepto']} - {c['nombre_concepto']}")
+            self.var_nombre_edit.set(f"{c['clave_concepto']} - {c['nombre_concepto']}".upper())
             self.var_monto_edit.set(f"{Decimal(c['monto_base']):.2f}")
 
     def clave_seleccionada(self) -> str:
@@ -137,7 +144,7 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
         return sel[0]
 
     def datos_edicion(self) -> tuple[str, Decimal]:
-        clave = self.var_clave_edit.get().strip()
+        clave = self.var_clave_edit.get().strip().upper()
         if not clave:
             raise ValueError("Seleccione primero un concepto de la tabla.")
         if not self._validadores[0]():
@@ -155,7 +162,9 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
             monto = Decimal(self.var_monto_nuevo.get().strip())
         except InvalidOperation:
             raise ValueError("Capture un monto numérico válido para el nuevo concepto.") from None
-        return self.var_clave_nueva.get().strip(), self.var_nombre_nuevo.get().strip(), monto
+        return (self.var_clave_nueva.get().strip().upper(),
+                self.var_nombre_nuevo.get().strip().upper(),
+                monto)
 
     def limpiar_nuevo(self):
         self.var_clave_nueva.set("")

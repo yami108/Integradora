@@ -1,9 +1,9 @@
 import tkinter as tk
 from tkinter import ttk
 
-from models.grupo_model import MODALIDADES, TURNOS
+from models.grupo_model import MODALIDADES, TURNOS, formatear_ciclo
 from views.mensajes import MensajesMixin
-from views.theme import PAGE, ROJO, WHITE, fuente, tarjeta, vincular_validacion
+from views.theme import PAGE, ROJO, WHITE, aplicar_cebra, fuente, tarjeta, vincular_validacion
 
 
 class GruposView(ttk.Frame, MensajesMixin):
@@ -19,25 +19,38 @@ class GruposView(ttk.Frame, MensajesMixin):
 
         cuerpo = tk.Frame(self, bg=PAGE)
         cuerpo.pack(fill="both", expand=True)
-        cuerpo.columnconfigure(0, weight=3)
-        cuerpo.columnconfigure(1, weight=2)
+        cuerpo.columnconfigure(0, weight=5)
+        cuerpo.columnconfigure(1, weight=4)
         cuerpo.rowconfigure(0, weight=1)
 
         # Tabla izquierda
-        card_izq = tarjeta(cuerpo, padx=14, pady=12)
+        card_izq = tarjeta(cuerpo, padx=12, pady=12)
         card_izq.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
 
+        tabla_wrap = tk.Frame(card_izq, bg=WHITE)
+        tabla_wrap.pack(fill="both", expand=True)
+
         cols = ("grado", "turno", "modalidad", "ciclo", "carrera", "alumnos")
-        self.tree = ttk.Treeview(card_izq, columns=cols, show="headings", selectmode="browse")
+        self.tree = ttk.Treeview(tabla_wrap, columns=cols, show="headings", selectmode="browse")
         for c, t, w in zip(cols, ("Grupo", "Turno", "Modalidad", "Ciclo", "Carrera", "Activos"),
-                           (95, 100, 120, 105, 105, 70)):
+                           (75, 95, 110, 195, 95, 65)):
             self.tree.heading(c, text=t)
-            self.tree.column(c, width=w, anchor="center" if c == "alumnos" else "w")
-        self.tree.pack(fill="both", expand=True)
+            self.tree.column(c, width=w, minwidth=w, stretch=False,
+                             anchor="center" if c == "alumnos" else "w")
+        aplicar_cebra(self.tree)
+
+        scroll_y = ttk.Scrollbar(tabla_wrap, orient="vertical", command=self.tree.yview)
+        scroll_x = ttk.Scrollbar(tabla_wrap, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(yscrollcommand=scroll_y.set, xscrollcommand=scroll_x.set)
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        scroll_y.grid(row=0, column=1, sticky="ns")
+        scroll_x.grid(row=1, column=0, sticky="ew")
+        tabla_wrap.rowconfigure(0, weight=1)
+        tabla_wrap.columnconfigure(0, weight=1)
 
         pie_izq = tk.Frame(card_izq, bg=WHITE)
         pie_izq.pack(fill="x", pady=(10, 0))
-        self.btn_nuevo = ttk.Button(pie_izq, text="Limpiar / Nuevo")
+        self.btn_nuevo = ttk.Button(pie_izq, text="Limpiar")
         self.btn_eliminar = ttk.Button(pie_izq, text="Eliminar grupo", style="Danger.TButton")
         if not self.sesion.es_admin:
             self.btn_nuevo.pack(side="left", padx=(0, 6))
@@ -58,9 +71,9 @@ class GruposView(ttk.Frame, MensajesMixin):
         tk.Label(form, text="Modalidad *", font=fuente(8, "bold"), bg=WHITE).grid(row=0, column=0, sticky="w")
         tk.Label(form, text="Turno *", font=fuente(8, "bold"), bg=WHITE).grid(row=0, column=1, sticky="w", padx=(8, 0))
 
-        self.combo_modalidad = ttk.Combobox(form, state="readonly", values=list(MODALIDADES))
+        self.combo_modalidad = ttk.Combobox(form, state="readonly", values=list(MODALIDADES), width=16)
         self.combo_modalidad.grid(row=1, column=0, sticky="ew", pady=(2, 8))
-        self.combo_turno = ttk.Combobox(form, state="readonly", values=list(TURNOS))
+        self.combo_turno = ttk.Combobox(form, state="readonly", values=list(TURNOS), width=16)
         self.combo_turno.grid(row=1, column=1, sticky="ew", padx=(8, 0), pady=(2, 8))
 
         self._v = {k: tk.StringVar() for k in ("grado_grupo", "ciclo_escolar", "anio_escolar", "nivel_educativo",
@@ -69,7 +82,7 @@ class GruposView(ttk.Frame, MensajesMixin):
 
         campos = (
             ("grado_grupo", "Grado / Grupo * (ej. 1A)", "alfanum", True, 20, False),
-            ("ciclo_escolar", "Ciclo escolar (ej. 2026-2027)", "clave", False, 30, False),
+            ("ciclo_escolar", "Ciclo escolar (ej. 2026-2)", "clave", False, 30, False),
             ("anio_escolar", "Año escolar", "entero", False, 10, False),
             ("nivel_educativo", "Nivel educativo", "letras", False, 50, False),
             ("clave_institucion", "Clave institución", "clave", False, 50, False),
@@ -83,7 +96,7 @@ class GruposView(ttk.Frame, MensajesMixin):
             c = i % 2
             pad = (8, 0) if c == 1 else (0, 0)
             tk.Label(form, text=texto, font=fuente(8, "bold"), bg=WHITE).grid(row=r, column=c, sticky="w", padx=pad)
-            ent = ttk.Entry(form, textvariable=self._v[clave])
+            ent = ttk.Entry(form, textvariable=self._v[clave], width=18)
             ent.grid(row=r + 1, column=c, sticky="ew", padx=pad, pady=(2, 0))
             err = tk.Label(form, text="", font=fuente(7), bg=WHITE, fg=ROJO)
             err.grid(row=r + 2, column=c, sticky="w", padx=pad)
@@ -110,10 +123,16 @@ class GruposView(ttk.Frame, MensajesMixin):
         filas = self.grupo_model.listar_con_conteo()
         self._grupos = {g["id_grupo"]: g for g in filas}
         self.tree.delete(*self.tree.get_children())
-        for g in filas:
-            self.tree.insert("", "end", iid=str(g["id_grupo"]), values=(
-                g["grado_grupo"], g["turno"], g["modalidad_educativa"],
-                g.get("ciclo_escolar") or "—", g.get("clave_carrera") or "—", g.get("alumnos_activos", 0),
+        for idx, g in enumerate(filas):
+            cebra = "par" if idx % 2 == 0 else "impar"
+            ciclo_vis = formatear_ciclo(g.get("ciclo_escolar"), g.get("modalidad_educativa"))
+            self.tree.insert("", "end", iid=str(g["id_grupo"]), tags=(cebra,), values=(
+                (g["grado_grupo"] or "").upper(),
+                (g["turno"] or "").upper(),
+                (g["modalidad_educativa"] or "").upper(),
+                ciclo_vis,
+                (g.get("clave_carrera") or "—").upper(),
+                g.get("alumnos_activos", 0),
             ))
 
     def _al_seleccionar(self):
@@ -130,7 +149,7 @@ class GruposView(ttk.Frame, MensajesMixin):
         self.combo_turno.set(g["turno"])
         for k, var in self._v.items():
             val = g.get(k)
-            var.set(val.strftime("%d/%m/%Y") if k == "fecha_acuerdo_rvoe" and val else (val or ""))
+            var.set(val.strftime("%d/%m/%Y") if k == "fecha_acuerdo_rvoe" and val else str(val or "").upper())
 
     def limpiar(self):
         self._editando_id = None
@@ -147,8 +166,8 @@ class GruposView(ttk.Frame, MensajesMixin):
                 raise ValueError("Corrige los campos marcados en rojo antes de guardar.")
             if not self.combo_modalidad.get() or not self.combo_turno.get():
                 raise ValueError("Selecciona modalidad y turno.")
-            d = {k: v.get().strip() for k, v in self._v.items()}
-            d.update(modalidad_educativa=self.combo_modalidad.get(), turno=self.combo_turno.get())
+            d = {k: v.get().strip().upper() for k, v in self._v.items()}
+            d.update(modalidad_educativa=self.combo_modalidad.get().upper(), turno=self.combo_turno.get().upper())
             if d["fecha_acuerdo_rvoe"]:
                 from controllers.base_controller import parsear_fecha
                 d["fecha_acuerdo_rvoe"] = parsear_fecha(d["fecha_acuerdo_rvoe"], "La fecha del RVOE")

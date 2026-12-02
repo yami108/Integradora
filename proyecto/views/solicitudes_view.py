@@ -4,7 +4,8 @@ from tkinter import ttk, simpledialog
 
 from views.mensajes import MensajesMixin
 from views.theme import (BORDER, INK, MUTED, NAVY, ROJO, VERDE, WHITE,
-                         encabezado_modulo, fuente, tarjeta, vincular_validacion)
+                         aplicar_cebra, centrar_ventana, encabezado_modulo,
+                         fuente, tarjeta, vincular_validacion)
 
 
 def _parsear_rango_horas(fecha_str: str, inicio_str: str, fin_str: str) -> tuple[datetime, datetime]:
@@ -40,6 +41,7 @@ class SolicitudExtraDialog(tk.Toplevel, MensajesMixin):
 
     def __init__(self, parent, nombre_usuario: str, ahora_servidor: datetime, aviso_previo: str = ""):
         super().__init__(parent)
+        self.withdraw()
         self.title("Fuera de horario — Solicitar acceso extra")
         self.resizable(False, False)
         self.transient(parent)
@@ -96,13 +98,15 @@ class SolicitudExtraDialog(tk.Toplevel, MensajesMixin):
         ttk.Button(pie, text="Enviar solicitud al Administrador", style="Primary.TButton",
                    command=self._enviar).pack(side="right")
 
+        centrar_ventana(self, parent)
+        self.deiconify()
         self.grab_set()
         self.txt_motivo.focus_set()
 
     def _enviar(self):
         try:
             ini, fin = _parsear_rango_horas(self.var_fecha.get(), self.var_inicio.get(), self.var_fin.get())
-            motivo = self.txt_motivo.get("1.0", "end").strip()
+            motivo = self.txt_motivo.get("1.0", "end").strip().upper()
             if len(motivo) < 4:
                 raise ValueError("Escriba un motivo claro (mínimo 4 caracteres).")
             self.resultado = {"inicio": ini, "fin": fin, "motivo": motivo}
@@ -116,6 +120,7 @@ class AprobarSolicitudDialog(tk.Toplevel, MensajesMixin):
 
     def __init__(self, parent, solicitud: dict):
         super().__init__(parent)
+        self.withdraw()
         self.title(f"Aprobar solicitud #{solicitud['id_solicitud']}")
         self.resizable(False, False)
         self.transient(parent)
@@ -164,6 +169,8 @@ class AprobarSolicitudDialog(tk.Toplevel, MensajesMixin):
         ttk.Button(pie, text="Cancelar", command=self.destroy).pack(side="right", padx=(6, 0))
         ttk.Button(pie, text="Autorizar acceso", style="Primary.TButton", command=self._confirmar).pack(side="right")
 
+        centrar_ventana(self, parent)
+        self.deiconify()
         self.grab_set()
 
     def _confirmar(self):
@@ -187,6 +194,7 @@ class SolicitudesView(ttk.Frame, MensajesMixin):
         self.var_fecha = tk.StringVar()
         self.var_inicio = tk.StringVar(value="14:00")
         self.var_fin = tk.StringVar(value="17:00")
+        self.var_motivo = tk.StringVar()
 
         enc = encabezado_modulo(self, "Solicitudes de acceso extra",
                                 "Gestión de permisos fuera del horario habitual (08:00 a 14:00 hrs.)")
@@ -216,8 +224,10 @@ class SolicitudesView(ttk.Frame, MensajesMixin):
         vincular_validacion(ent_fin, self.var_fin, tipo="hora", obligatorio=True, max_len=5)
 
         tk.Label(fila, text="Motivo:", font=fuente(9, "bold"), bg=WHITE).pack(side="left")
-        self.entry_motivo = ttk.Entry(fila)
+        self.entry_motivo = ttk.Entry(fila, textvariable=self.var_motivo)
         self.entry_motivo.pack(side="left", fill="x", expand=True, padx=(4, 10))
+        vincular_validacion(self.entry_motivo, self.var_motivo, tipo="texto", obligatorio=True, min_len=4, max_len=200)
+
         self.btn_enviar = ttk.Button(fila, text="Enviar solicitud", style="Primary.TButton")
         self.btn_enviar.pack(side="right")
 
@@ -249,6 +259,7 @@ class SolicitudesView(ttk.Frame, MensajesMixin):
             self.tree.heading(c, text=t)
             self.tree.column(c, width=w, stretch=st)
 
+        aplicar_cebra(self.tree)
         self.tree.tag_configure("PENDIENTE", foreground="#B45309")
         self.tree.tag_configure("APROBADA", foreground=VERDE)
         self.tree.tag_configure("RECHAZADA", foreground=ROJO)
@@ -291,27 +302,28 @@ class SolicitudesView(ttk.Frame, MensajesMixin):
 
     def datos_nueva_solicitud(self) -> dict:
         ini, fin = _parsear_rango_horas(self.var_fecha.get(), self.var_inicio.get(), self.var_fin.get())
-        return {"inicio": ini, "fin": fin, "motivo": self.entry_motivo.get().strip()}
+        return {"inicio": ini, "fin": fin, "motivo": self.var_motivo.get().strip().upper()}
 
     def limpiar_formulario(self):
-        self.entry_motivo.delete(0, "end")
+        self.var_motivo.set("")
 
     def cargar_solicitudes(self, filas: list[dict]):
         self._filas = {f["id_solicitud"]: f for f in filas}
         self.tree.delete(*self.tree.get_children())
-        for f in filas:
+        for idx, f in enumerate(filas):
+            cebra = "par" if idx % 2 == 0 else "impar"
             ini = f.get("fecha_inicio_autorizada")
             fin = f.get("fecha_fin_autorizada")
             horario = f"{ini.strftime('%d/%m %H:%M')} → {fin.strftime('%d/%m %H:%M')}" if ini and fin else "—"
-            solicitante = f.get("solicitante") or "Mi cuenta"
+            solicitante = (f.get("solicitante") or "MI CUENTA").upper()
             self.tree.insert(
-                "", "end", iid=str(f["id_solicitud"]), tags=(f["estatus"],),
+                "", "end", iid=str(f["id_solicitud"]), tags=(cebra, f["estatus"]),
                 values=(
                     f"#{f['id_solicitud']}",
                     solicitante,
                     f["fecha_solicitud"].strftime("%d/%m/%Y %H:%M"),
                     horario,
-                    f["motivo"],
+                    (f["motivo"] or "").upper(),
                     f["estatus"],
                     f.get("admin_autoriza") or "—",
                 ),

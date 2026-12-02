@@ -1,9 +1,11 @@
+import re
 from datetime import date, timedelta
 
 from models.conexion import BaseModel
 
 ESTATUS = ("ACTIVO", "BAJA", "EGRESADO")
 GENEROS = ("MASCULINO", "FEMENINO", "OTRO")
+_PATRON_NOMBRE = re.compile(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s.'-]+$")
 
 
 class AlumnoModel(BaseModel):
@@ -12,8 +14,8 @@ class AlumnoModel(BaseModel):
              "pais_procedencia", "necesidad_educativa_especial", "presenta_antecedente_academico", "fecha_inscripcion")
     _DEFAULTS = {"pais_nacimiento": "MÉXICO", "pais_procedencia": "MÉXICO",
                  "necesidad_educativa_especial": False, "presenta_antecedente_academico": True}
-    _MAYUS = ("matricula", "nombre", "primer_apellido", "segundo_apellido",
-              "pais_nacimiento", "entidad_nacimiento", "pais_procedencia")
+    _MAYUS = ("matricula", "nombre", "primer_apellido", "segundo_apellido", "genero",
+              "curp", "pais_nacimiento", "entidad_nacimiento", "pais_procedencia")
     _LIMITES = {"matricula": 30, "nombre": 150, "primer_apellido": 150, "segundo_apellido": 150,
                 "pais_nacimiento": 100, "entidad_nacimiento": 100, "pais_procedencia": 100}
 
@@ -22,7 +24,7 @@ class AlumnoModel(BaseModel):
         d = {c: datos.get(c) for c in self._COLS}
         for c, v in d.items():
             if isinstance(v, str):
-                d[c] = v.strip() or None
+                d[c] = " ".join(v.split()) or None
         for c, valor in self._DEFAULTS.items():
             if d[c] is None:
                 d[c] = valor
@@ -33,8 +35,12 @@ class AlumnoModel(BaseModel):
             raise ValueError("Seleccione el grupo del alumno.")
         if not d["matricula"] or not d["nombre"] or not d["primer_apellido"]:
             raise ValueError("Matrícula, nombre y primer apellido son obligatorios.")
-        if any(ch.isspace() for ch in d["matricula"]):
-            raise ValueError("La matrícula no puede contener espacios.")
+        if not d["matricula"].isalnum():
+            raise ValueError("La matrícula solo puede contener letras y números (sin espacios ni símbolos).")
+        for campo_nom, etiqueta in (("nombre", "El nombre"), ("primer_apellido", "El primer apellido"),
+                                    ("segundo_apellido", "El segundo apellido")):
+            if d[campo_nom] and not _PATRON_NOMBRE.match(d[campo_nom]):
+                raise ValueError(f"{etiqueta} solo puede contener letras y espacios.")
         for c, maximo in self._LIMITES.items():
             if d[c] and len(d[c]) > maximo:
                 raise ValueError(f"'{c}' no puede exceder {maximo} caracteres.")
@@ -54,7 +60,7 @@ class AlumnoModel(BaseModel):
         if ins is None:
             if not alta:
                 raise ValueError("La fecha de inscripción es obligatoria.")
-            ins = d["fecha_inscripcion"] = date.today()  # por defecto: hoy al registrar
+            ins = d["fecha_inscripcion"] = date.today()
         if not isinstance(ins, date):
             raise ValueError("Fecha de inscripción inválida.")
         if ins < date(2000, 1, 1) or ins > date.today() + timedelta(days=366):
@@ -74,7 +80,7 @@ class AlumnoModel(BaseModel):
                 (d["curp"], id_alumno)):
             raise ValueError("Ya existe un alumno registrado con esa CURP.")
 
-    # ---------- operaciones (cualquier rol con sesión activa) ----------
+    # ---------- operaciones ----------
     def crear(self, datos: dict, id_usuario: int) -> int:
         self._exigir_usuario_activo(id_usuario)
         d = self._normalizar(datos, alta=True)

@@ -4,7 +4,8 @@ from tkinter import ttk, simpledialog
 
 from views.mensajes import MensajesMixin
 from views.theme import (BORDER, INK, MUTED, NAVY, ROJO, SELECCION, VERDE, WHITE,
-                         agregar_placeholder, encabezado_modulo, fuente)
+                         agregar_placeholder, aplicar_cebra, centrar_ventana,
+                         encabezado_modulo, fuente, vincular_validacion)
 
 MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto",
          "Septiembre", "Octubre", "Noviembre", "Diciembre"]
@@ -18,6 +19,7 @@ class PagosView(ttk.Frame, MensajesMixin):
     def __init__(self, parent):
         super().__init__(parent, padding=6)
         self.var_busqueda = tk.StringVar()
+        self.var_obs = tk.StringVar()
         self.var_fecha_servidor = tk.StringVar(value="—")
         self.var_base = tk.StringVar(value="—")
         self.var_dias = tk.StringVar(value="—")
@@ -60,6 +62,7 @@ class PagosView(ttk.Frame, MensajesMixin):
                                (100, 230, 75, 95), (False, True, False, False)):
             self.tree_alumnos.heading(c, text=t)
             self.tree_alumnos.column(c, width=w, stretch=st)
+        aplicar_cebra(self.tree_alumnos)
         self.tree_alumnos.pack(fill="x", pady=(8, 0))
 
         # 3. Historial del alumno (abajo izquierda)
@@ -76,6 +79,7 @@ class PagosView(ttk.Frame, MensajesMixin):
                                (False, True, False, False, False, False, False, False)):
             self.tree_pagos.heading(c, text=t)
             self.tree_pagos.column(c, width=w, anchor="w", stretch=st)
+        aplicar_cebra(self.tree_pagos)
         self.tree_pagos.tag_configure("cancelado", foreground="#888888")
 
         scroll_p = ttk.Scrollbar(tabla_wrap, orient="vertical", command=self.tree_pagos.yview)
@@ -94,7 +98,6 @@ class PagosView(ttk.Frame, MensajesMixin):
         f2 = ttk.LabelFrame(col_der, text="2. Datos del cobro", padding=12)
         f2.pack(fill="both", expand=True)
 
-        # Fecha oficial del servidor (solo lectura)
         barra_fecha = tk.Frame(f2, bg="#F8FAFC", highlightbackground=BORDER, highlightthickness=1, padx=10, pady=6)
         barra_fecha.pack(fill="x", pady=(0, 10))
         tk.Label(barra_fecha, text="Fecha oficial de cobro:", font=fuente(8, "bold"), bg="#F8FAFC", fg=MUTED).pack(
@@ -123,10 +126,10 @@ class PagosView(ttk.Frame, MensajesMixin):
         self.spin_ano.grid(row=1, column=1, sticky="ew", pady=(3, 0))
 
         ttk.Label(f2, text="Observaciones (opcional)", font=fuente(9, "bold")).pack(anchor="w")
-        self.entry_obs = ttk.Entry(f2)
+        self.entry_obs = ttk.Entry(f2, textvariable=self.var_obs)
         self.entry_obs.pack(fill="x", pady=(3, 12))
+        vincular_validacion(self.entry_obs, self.var_obs, tipo="texto", obligatorio=False, max_len=200)
 
-        # Resumen de importes
         resumen = tk.Frame(f2, bg=SELECCION, highlightbackground=NAVY, highlightthickness=1, padx=12, pady=10)
         resumen.pack(fill="x", pady=(2, 8))
 
@@ -194,15 +197,22 @@ class PagosView(ttk.Frame, MensajesMixin):
         except ValueError:
             ano = None
         mes = self.combo_mes.current() + 1 if self.combo_mes.current() >= 0 else None
+        obs = self.var_obs.get().strip().upper() or None
         return {"clave": concepto.split(" - ")[0] if concepto else None, "mes": mes, "ano": ano,
-                "observaciones": self.entry_obs.get().strip() or None}
+                "observaciones": obs}
 
     def cargar_alumnos(self, filas):
         self.tree_alumnos.delete(*self.tree_alumnos.get_children())
-        for a in filas:
-            nombre = f"{a['primer_apellido']} {a['segundo_apellido'] or ''} {a['nombre']}".replace("  ", " ")
-            self.tree_alumnos.insert("", "end", iid=str(a["id_alumno"]),
-                                     values=(a["matricula"], nombre, a["grado_grupo"], a["turno"]))
+        for idx, a in enumerate(filas):
+            cebra = "par" if idx % 2 == 0 else "impar"
+            nombre = f"{a['primer_apellido']} {a['segundo_apellido'] or ''} {a['nombre']}".replace("  ", " ").upper()
+            self.tree_alumnos.insert("", "end", iid=str(a["id_alumno"]), tags=(cebra,),
+                                     values=(
+                                         (a["matricula"] or "").upper(),
+                                         nombre,
+                                         (a["grado_grupo"] or "").upper(),
+                                         (a["turno"] or "").upper(),
+                                     ))
 
     def cargar_conceptos(self, etiquetas: list[str]):
         self.combo_concepto.configure(values=etiquetas)
@@ -210,7 +220,6 @@ class PagosView(ttk.Frame, MensajesMixin):
             self.combo_concepto.current(0)
 
     def habilitar_periodo(self, habilitar: bool):
-        # Siempre visibles y editables para mantener referencia del periodo
         self.combo_mes.configure(state="readonly")
         self.spin_ano.configure(state="normal")
 
@@ -234,16 +243,17 @@ class PagosView(ttk.Frame, MensajesMixin):
 
     def cargar_historial(self, filas):
         self.tree_pagos.delete(*self.tree_pagos.get_children())
-        for p in filas:
+        for idx, p in enumerate(filas):
+            cebra = "par" if idx % 2 == 0 else "impar"
             periodo = f"{p['mes_pagado']:02d}/{p['ano_pagado']}" if p["mes_pagado"] else "—"
-            tags = ("cancelado",) if p["estatus_pago"] == "CANCELADO" else ()
-            self.tree_pagos.insert("", "end", iid=str(p["id_pago"]), tags=tags, values=(
-                p["folio"], p["nombre_concepto"], periodo, dinero(p["monto_base"]),
+            extra = ("cancelado",) if p["estatus_pago"] == "CANCELADO" else ()
+            self.tree_pagos.insert("", "end", iid=str(p["id_pago"]), tags=(cebra, *extra), values=(
+                p["folio"], (p["nombre_concepto"] or "").upper(), periodo, dinero(p["monto_base"]),
                 dinero(p["monto_recargo"]), dinero(p["monto_total"]),
-                p["fecha_pago"].strftime("%d/%m/%Y %H:%M"), p["estatus_pago"]))
+                p["fecha_pago"].strftime("%d/%m/%Y %H:%M"), (p["estatus_pago"] or "").upper()))
 
     def limpiar_observaciones(self):
-        self.entry_obs.delete(0, "end")
+        self.var_obs.set("")
 
     def pedir_texto(self, titulo: str, mensaje: str) -> str | None:
         return simpledialog.askstring(titulo, mensaje, parent=self)
@@ -252,6 +262,7 @@ class PagosView(ttk.Frame, MensajesMixin):
 class ConfigTarifasView(tk.Toplevel, MensajesMixin):
     def __init__(self, parent):
         super().__init__(parent)
+        self.withdraw()
         self.title("Configuración de tarifas")
         self.geometry("640x520")
         self.transient(parent)
@@ -262,6 +273,7 @@ class ConfigTarifasView(tk.Toplevel, MensajesMixin):
         for c, t, w in (("clave", "Clave", 80), ("nombre", "Concepto", 320), ("monto", "Monto base", 120)):
             self.tree_conceptos.heading(c, text=t)
             self.tree_conceptos.column(c, width=w)
+        aplicar_cebra(self.tree_conceptos)
         self.tree_conceptos.pack(fill="both", expand=True)
         self.btn_monto = ttk.Button(f1, text="Editar monto", style="Primary.TButton")
         self.btn_monto.pack(anchor="e", pady=(6, 0))
@@ -273,9 +285,14 @@ class ConfigTarifasView(tk.Toplevel, MensajesMixin):
         for c, t, w in (("clave", "Parámetro", 190), ("valor", "Valor", 70), ("desc", "Descripción", 330)):
             self.tree_params.heading(c, text=t)
             self.tree_params.column(c, width=w)
+        aplicar_cebra(self.tree_params)
         self.tree_params.pack(fill="both", expand=True)
         self.btn_param = ttk.Button(f2, text="Editar parámetro", style="Primary.TButton")
         self.btn_param.pack(anchor="e", pady=(6, 0))
+
+        centrar_ventana(self, parent)
+        self.deiconify()
+        self.grab_set()
 
     def vincular(self, ctrl):
         self.btn_monto.configure(command=ctrl.editar_monto)
@@ -283,14 +300,17 @@ class ConfigTarifasView(tk.Toplevel, MensajesMixin):
 
     def cargar_conceptos(self, filas):
         self.tree_conceptos.delete(*self.tree_conceptos.get_children())
-        for c in filas:
+        for idx, c in enumerate(filas):
             self.tree_conceptos.insert("", "end", iid=c["clave_concepto"],
-                                       values=(c["clave_concepto"], c["nombre_concepto"], dinero(c["monto_base"])))
+                                       tags=("par" if idx % 2 == 0 else "impar",),
+                                       values=(c["clave_concepto"], c["nombre_concepto"].upper(), dinero(c["monto_base"])))
 
     def cargar_parametros(self, filas):
         self.tree_params.delete(*self.tree_params.get_children())
-        for p in filas:
-            self.tree_params.insert("", "end", iid=p["clave"], values=(p["clave"], p["valor"], p["descripcion"]))
+        for idx, p in enumerate(filas):
+            self.tree_params.insert("", "end", iid=p["clave"],
+                                    tags=("par" if idx % 2 == 0 else "impar",),
+                                    values=(p["clave"], p["valor"], p["descripcion"]))
 
     def concepto_seleccionado(self) -> str | None:
         sel = self.tree_conceptos.selection()

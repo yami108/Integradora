@@ -6,8 +6,7 @@ from views.pagos_view import MESES
 
 
 class ReporteController(BaseController):
-    """Reportes con exportación a PDF. Adeudos: ADMINISTRADOR y SECRETARIA. Corte de caja: el ADMINISTRADOR ve todos
-    los usuarios; la SECRETARIA solo sus cobros (forzado también en el modelo)."""
+    """Reportes con exportación a PDF para Administrador y Administrativos."""
 
     def __init__(self, view, reporte_model, grupo_model, usuario_model, sesion, on_volver):
         super().__init__(view, sesion)
@@ -39,9 +38,8 @@ class ReporteController(BaseController):
         self._etiquetas_grupo = [f"{g['grado_grupo']} · {g['turno']} · {g['modalidad_educativa']} · "
                                  f"{g['ciclo_escolar'] or g['anio_escolar'] or 'sin ciclo'}" for g in self._grupos]
         self.view.cargar_grupos(self._etiquetas_grupo)
-        if self.sesion.es_admin:
-            self._usuarios = self.usuario_model.listar()
-            self.view.cargar_usuarios([u["username"] for u in self._usuarios])
+        self._usuarios = self.usuario_model.listar()
+        self.view.cargar_usuarios([u["username"] for u in self._usuarios])
         hoy = date.today()
         try:
             desde, hasta = self.reporte_model.periodo_cobro()
@@ -100,11 +98,9 @@ class ReporteController(BaseController):
         if not desde or not hasta:
             raise ValueError("Capture la fecha inicial y la final (dd/mm/aaaa).")
         id_usr, nombre_usr = None, "Todos"
-        if self.sesion.es_admin and f["indice_usuario"] is not None:
+        if f["indice_usuario"] is not None:
             id_usr = self._usuarios[f["indice_usuario"]]["id_usuario"]
             nombre_usr = self._usuarios[f["indice_usuario"]]["username"]
-        elif not self.sesion.es_admin:
-            nombre_usr = f"{self.sesion.username} (solo sus cobros)"
         res = self.reporte_model.corte_caja(desde, hasta, id_usr, self.sesion.id_usuario)
         filtros = [("Periodo", f"{desde:%d/%m/%Y} al {hasta:%d/%m/%Y}"), ("Usuario que recibe", nombre_usr),
                    ("Criterio", "Ingresos por fecha de pago; cancelaciones por fecha de cancelación")]
@@ -114,7 +110,7 @@ class ReporteController(BaseController):
     @manejar_errores
     def exportar_corte(self):
         if not self._ult_corte:
-            raise ValueError("Genere primero el corte de caja.")
+            raise ValueError("Genere primero el reporte de corte de caja.")
         c = self._ult_corte
         ruta = self.view.pedir_ruta_guardado(f"corte_{c['desde']:%Y%m%d}_{c['hasta']:%Y%m%d}.pdf")
         if not ruta:

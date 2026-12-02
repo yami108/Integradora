@@ -77,7 +77,7 @@ class UsuarioController(BaseController):
     def cambiar_rol(self):
         self.sesion.requiere_admin("el cambio de rol")
         u = self._seleccion()
-        nuevo = "SECRETARIA" if u["rol"] == "ADMINISTRADOR" else "ADMINISTRADOR"
+        nuevo = "ADMINISTRATIVO" if u["rol"] == "ADMINISTRADOR" else "ADMINISTRADOR"
         if not self.view.confirmar("Cambiar rol", f"¿Cambiar el rol de '{u['username']}' de {u['rol']} a {nuevo}?"):
             return
         self.usuario_model.cambiar_rol(u["id_usuario"], nuevo, self.sesion.id_usuario)
@@ -87,13 +87,13 @@ class UsuarioController(BaseController):
     def restablecer_password(self):
         self.sesion.requiere_admin("el restablecimiento de contraseñas")
         u = self._seleccion()
-        nueva = self.view.pedir_password("Restablecer contraseña", f"Nueva contraseña para '{u['username']}':")
-        if nueva is None:
+        datos = self.view.pedir_cambio_password(u["username"])
+        if datos is None:
             return
-        if nueva != self.view.pedir_password("Restablecer contraseña", "Confirme la nueva contraseña:"):
-            raise ValueError("Las contraseñas no coinciden.")
-        self.usuario_model.restablecer_password(u["id_usuario"], nueva, self.sesion.id_usuario)
-        self.view.mostrar_info("Cuentas", "Contraseña restablecida.")
+        self.usuario_model.restablecer_password(
+            u["id_usuario"], datos["actual"], datos["nueva"], self.sesion.id_usuario
+        )
+        self.view.mostrar_info("Cuentas", f"Contraseña actualizada correctamente para '{u['username']}'.")
 
     @manejar_errores
     def alternar_estatus(self):

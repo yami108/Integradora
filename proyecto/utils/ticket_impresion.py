@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from datetime import datetime
 from decimal import Decimal
 
@@ -17,21 +18,30 @@ def _dinero(valor) -> str:
     return f"${Decimal(valor):,.2f}"
 
 
+def _limpiar_pos(texto: str) -> str:
+    """Convierte a mayúsculas sin acentos ni caracteres especiales que rompen impresoras térmicas POS."""
+    sin_acentos = "".join(
+        c for c in unicodedata.normalize("NFD", str(texto or ""))
+        if unicodedata.category(c) != "Mn"
+    )
+    return sin_acentos.upper().strip()
+
+
 def _obtener_logo_bn() -> str | None:
     """Convierte el logo institucional a escala de grises para impresión térmica real."""
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for nombre in ("logo-ipr.jpg", "logo-ipr.jpeg", "logo-ipr.png"):
-        ruta = os.path.join(base_dir, nombre)
-        if os.path.exists(ruta):
-            try:
-                ruta_bn = os.path.join(tempfile.gettempdir(), "logo_ipr_termico.png")
-                with Image.open(ruta) as img:
-                    img.convert("L").save(ruta_bn, "PNG")
-                return ruta_bn
-            except Exception:
-                return ruta
+        for carpeta in ("assets", ""):
+            ruta = os.path.join(base_dir, carpeta, nombre) if carpeta else os.path.join(base_dir, nombre)
+            if os.path.exists(ruta):
+                try:
+                    ruta_bn = os.path.join(tempfile.gettempdir(), "logo_ipr_termico.png")
+                    with Image.open(ruta) as img:
+                        img.convert("L").save(ruta_bn, "PNG")
+                    return ruta_bn
+                except Exception:
+                    return ruta
     return None
-
 
 def _envolver(texto: str, max_chars: int = 38) -> list[str]:
     palabras = texto.split()
@@ -58,14 +68,17 @@ def generar_ticket_pdf(pago: dict, alumno: dict, cajero: str = "") -> str:
     x_der = ancho - margen
     centro = ancho / 2
 
-    nombre_alumno = f"{alumno.get('primer_apellido', '')} {alumno.get('segundo_apellido') or ''} {alumno.get('nombre', '')}".replace("  ", " ").strip().upper()
+    nombre_crudo = f"{alumno.get('primer_apellido', '')} {alumno.get('segundo_apellido') or ''} {alumno.get('nombre', '')}".replace("  ", " ")
+    nombre_alumno = _limpiar_pos(nombre_crudo)
     lineas_alumno = _envolver(nombre_alumno, 36)
-    concepto_txt = str(pago.get("nombre_concepto", "")).upper()
+
+    concepto_txt = _limpiar_pos(pago.get("nombre_concepto", ""))
     lineas_concepto = _envolver(concepto_txt, 36)
-    obs_txt = str(pago.get("observaciones") or "").strip()
+
+    obs_txt = _limpiar_pos(pago.get("observaciones") or "")
     lineas_obs = _envolver(f"OBS: {obs_txt}", 38) if obs_txt else []
 
-    es_cancelado = pago.get("estatus_pago") == "CANCELADO"
+    es_cancelado = str(pago.get("estatus_pago", "")).upper() == "CANCELADO"
     logo = _obtener_logo_bn()
 
     alto = (116 + (16 if logo else 0) + (len(lineas_alumno) - 1) * 3.8
@@ -107,7 +120,7 @@ def generar_ticket_pdf(pago: dict, alumno: dict, cajero: str = "") -> str:
         hora_str = ""
 
     c.setFont("Courier-Bold", 9)
-    c.drawString(x_izq, y, f"FOLIO: {pago.get('folio', '---')}")
+    c.drawString(x_izq, y, f"FOLIO: {_limpiar_pos(pago.get('folio', '---'))}")
     c.setFont("Courier", 8)
     c.drawRightString(x_der, y, f"FECHA: {fecha_str}")
     y -= 3.8 * mm
@@ -127,15 +140,15 @@ def generar_ticket_pdf(pago: dict, alumno: dict, cajero: str = "") -> str:
         c.drawString(x_izq, y, ln)
         y -= 3.6 * mm
 
-    grupo_txt = f"{alumno.get('grado_grupo', '')} {alumno.get('turno', '')}".strip()
-    c.drawString(x_izq, y, f"MATRICULA: {alumno.get('matricula', '---')}")
+    grupo_txt = _limpiar_pos(f"{alumno.get('grado_grupo', '')} {alumno.get('turno', '')}")
+    c.drawString(x_izq, y, f"MATRICULA: {_limpiar_pos(alumno.get('matricula', '---'))}")
     c.drawRightString(x_der, y, f"GRUPO: {grupo_txt}")
     y -= 4.2 * mm
 
     c.drawCentredString(centro, y, "-" * 40)
     y -= 4.2 * mm
 
-    # Concepto y periodo
+    # Concepto y periodo / ciclo
     c.setFont("Courier-Bold", 8)
     c.drawString(x_izq, y, "CONCEPTO:")
     y -= 3.6 * mm
@@ -144,11 +157,18 @@ def generar_ticket_pdf(pago: dict, alumno: dict, cajero: str = "") -> str:
         c.drawString(x_izq, y, ln)
         y -= 3.6 * mm
 
-    periodo = "PAGO UNICO / TRAMITE"
+    ciclo = _limpiar_pos(alumno.get("ciclo_escolar") or alumno.get("anio_escolar") or "")
     if pago.get("mes_pagado") and pago.get("ano_pagado"):
         mes_idx = int(pago["mes_pagado"]) - 1
         mes_txt = MESES_CORTO[mes_idx] if 0 <= mes_idx < 12 else str(pago["mes_pagado"])
         periodo = f"{mes_txt} {pago['ano_pagado']}"
+    elif ciclo:
+        periodo = f"CICLO {ciclo}"
+    elif isinstance(fecha_pago, datetime):
+        periodo = f"{MESES_CORTO[fecha_pago.month - 1]} {fecha_pago.year}"
+    else:
+        periodo = "TRAMITE UNICO"
+
     c.drawString(x_izq, y, f"PERIODO: {periodo}")
     y -= 4.5 * mm
 
@@ -192,7 +212,7 @@ def generar_ticket_pdf(pago: dict, alumno: dict, cajero: str = "") -> str:
 
     if cajero:
         c.setFont("Courier", 7.5)
-        c.drawString(x_izq, y, f"CAJERO: {str(cajero).upper()}")
+        c.drawString(x_izq, y, f"CAJERO: {_limpiar_pos(cajero)}")
         y -= 4.5 * mm
 
     c.setFont("Courier", 7.5)

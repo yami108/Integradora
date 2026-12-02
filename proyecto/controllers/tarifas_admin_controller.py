@@ -32,3 +32,13 @@ class TarifasAdminController(BaseController):
         self.view.limpiar_nuevo()
         self.view.mostrar_info("Concepto agregado", f"El concepto '{nombre}' quedó disponible en el catálogo.")
         self.refrescar()
+
+    @manejar_errores
+    def eliminar_concepto(self):
+        self.sesion.requiere_admin("eliminar conceptos de pago")
+        clave = self.view.clave_seleccionada()
+        if not self.view.confirmar("Eliminar concepto", f"¿Seguro que deseas eliminar el concepto '{clave}' del catálogo?"):
+            return
+        self.pago_model.eliminar_concepto(clave)
+        self.view.mostrar_info("Concepto eliminado", f"Se eliminó '{clave}' del catálogo.")
+        self.refrescar()

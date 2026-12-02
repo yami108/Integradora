@@ -1,158 +1,231 @@
 import tkinter as tk
-from tkinter import ttk
+from datetime import date
+from tkinter import filedialog, ttk
 
 from views.mensajes import MensajesMixin
-from views.theme import INK, NAVY, WHITE, encabezado_modulo, fuente, tarjeta
+from views.pagos_view import MESES, dinero
+from views.theme import NAVY, SELECCION, aplicar_cebra, encabezado_modulo, fuente, vincular_validacion
+
+TODOS = "(Todos)"
 
 
-class ProfesoresGruposView(ttk.Frame, MensajesMixin):
-    """Apartado visual de consulta: relación de Profesores, Materias, Grupos y Alumnos."""
+def _tabla(parent, columnas, anchos, altura=8, numericas=()):
+    tree = ttk.Treeview(parent, columns=[c for c, _ in columnas], show="headings",
+                        height=altura, selectmode="browse")
+    for (c, t), w in zip(columnas, anchos):
+        tree.heading(c, text=t)
+        tree.column(c, width=w, anchor="e" if c in numericas else "w")
+    aplicar_cebra(tree)
+    return tree
 
-    def __init__(self, parent, grupo_model, asignacion_model, alumno_model):
+
+class ReportesView(ttk.Frame, MensajesMixin):
+    def __init__(self, parent):
         super().__init__(parent, padding=6)
-        self.grupo_model = grupo_model
-        self.asignacion_model = asignacion_model
-        self.alumno_model = alumno_model
+        self.var_corte_adeudos = tk.StringVar()
+        self.var_desde = tk.StringVar()
+        self.var_hasta = tk.StringVar()
+        encabezado_modulo(self, "Reportes de ingresos y cobros",
+                          "Detalle de ventas/cobros realizados y adeudos, con exportación a PDF")
+        self.notebook = ttk.Notebook(self)
+        self.notebook.pack(fill="both", expand=True, pady=(4, 0))
+        self._construir_corte()
+        self._construir_adeudos()
 
-        self._grupos: list[dict] = []
-        self._docentes: list[dict] = []
+    def _construir_corte(self):
+        tab = ttk.Frame(self.notebook, padding=10)
+        self.notebook.add(tab, text="Ventas y cobros realizados")
+        f = ttk.Frame(tab)
+        f.pack(fill="x")
+        ttk.Label(f, text="Del (dd/mm/aaaa)").grid(row=0, column=0, sticky="w")
+        ent_desde = ttk.Entry(f, textvariable=self.var_desde, width=13)
+        ent_desde.grid(row=1, column=0, padx=(0, 10))
+        vincular_validacion(ent_desde, self.var_desde, tipo="fecha", obligatorio=True, es_fecha=True)
 
-        enc = encabezado_modulo(
-            self,
-            "Profesores y grupos",
-            "Consulta rápida de grupos activos, docentes asignados, materias y matrícula",
-        )
-        ttk.Button(enc.acciones, text="Actualizar", command=self.cargar_todo).pack(side="right")
+        ttk.Label(f, text="Al (dd/mm/aaaa)").grid(row=0, column=1, sticky="w")
+        ent_hasta = ttk.Entry(f, textvariable=self.var_hasta, width=13)
+        ent_hasta.grid(row=1, column=1, padx=(0, 10))
+        vincular_validacion(ent_hasta, self.var_hasta, tipo="fecha", obligatorio=True, es_fecha=True)
 
-        nb = ttk.Notebook(self)
-        nb.pack(fill="both", expand=True, pady=(4, 0))
+        ttk.Label(f, text="Recibió").grid(row=0, column=2, sticky="w")
+        self.combo_usuario = ttk.Combobox(f, state="readonly", width=24, values=[TODOS])
+        self.combo_usuario.current(0)
+        self.combo_usuario.grid(row=1, column=2, padx=(0, 10))
+        self.btn_generar_corte = ttk.Button(f, text="Generar reporte", style="Primary.TButton")
+        self.btn_generar_corte.grid(row=1, column=3, padx=(0, 6))
+        self.btn_exportar_corte = ttk.Button(f, text="Exportar PDF", style="Dark.TButton")
+        self.btn_exportar_corte.grid(row=1, column=4)
 
-        # --- Pestaña 1: Por Grupo ---
-        tab_grupos = ttk.Frame(nb, padding=10)
-        nb.add(tab_grupos, text="Por Grupo (Materias, Profesores y Alumnos)")
+        res = ttk.Frame(tab)
+        res.pack(fill="x", pady=(8, 0))
+        izq = ttk.LabelFrame(res, text="Por usuario que recibe", padding=4)
+        izq.pack(side="left", fill="both", expand=True, padx=(0, 6))
+        cols = (("usuario", "Usuario"), ("pagos", "Cobros"), ("ingresos", "Ingresos"), ("cancelaciones", "Cancel."),
+                ("cancelado", "Cancelado"), ("neto", "Neto"))
+        self.tree_usuarios = _tabla(izq, cols, (100, 50, 95, 55, 95, 100), altura=4,
+                                    numericas=("pagos", "ingresos", "cancelaciones", "cancelado", "neto"))
+        self.tree_usuarios.pack(fill="both", expand=True)
 
-        top_g = tk.Frame(tab_grupos, bg=WHITE, padx=10, pady=8)
-        top_g.pack(fill="x", pady=(0, 8))
-        tk.Label(top_g, text="Seleccionar grupo:", font=fuente(9, "bold"), bg=WHITE, fg=INK).pack(side="left")
-        self.combo_grupo = ttk.Combobox(top_g, state="readonly", width=55)
-        self.combo_grupo.pack(side="left", padx=8)
-        self.combo_grupo.bind("<<ComboboxSelected>>", lambda _e: self._al_cambiar_grupo())
-        self.lbl_resumen_grupo = tk.Label(top_g, text="", font=fuente(9, "bold"), bg=WHITE, fg=NAVY)
-        self.lbl_resumen_grupo.pack(side="right")
+        der = ttk.LabelFrame(res, text="Por concepto vendido", padding=4)
+        der.pack(side="left", fill="both", expand=True)
+        cols = (("concepto", "Concepto"), ("pagos", "Cobros"), ("ingresos", "Ingresos"), ("cancelado", "Cancelado"),
+                ("neto", "Neto"))
+        self.tree_conceptos = _tabla(der, cols, (150, 50, 95, 95, 100), altura=4,
+                                     numericas=("pagos", "ingresos", "cancelado", "neto"))
+        self.tree_conceptos.pack(fill="both", expand=True)
 
-        split = tk.Frame(tab_grupos, bg="#F1F5F9")
-        split.pack(fill="both", expand=True)
-        split.columnconfigure(0, weight=1)
-        split.columnconfigure(1, weight=1)
-        split.rowconfigure(0, weight=1)
+        cols = (("folio", "Folio"), ("fecha", "Fecha de pago"), ("alumno", "Alumno que pagó"), ("concepto", "Concepto"),
+                ("periodo", "Periodo"), ("base", "Base"), ("recargo", "Recargo"), ("total", "Total"),
+                ("recibio", "Recibió"), ("movimiento", "Movimiento"), ("cancelacion", "Cancelación (fecha · usuario)"))
+        self.tree_detalle = _tabla(tab, cols, (65, 110, 185, 110, 65, 75, 70, 85, 75, 110, 185), altura=9,
+                                   numericas=("base", "recargo", "total"))
+        self.tree_detalle.tag_configure("cancelado", foreground="#888888")
+        self.tree_detalle.pack(fill="both", expand=True, pady=(8, 0))
 
-        card_mat = tarjeta(split, padx=12, pady=10)
-        card_mat.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
-        tk.Label(card_mat, text="Materias y profesores del grupo", font=fuente(10, "bold"),
-                 bg=WHITE, fg=INK).pack(anchor="w", pady=(0, 6))
-        self.tree_gm = ttk.Treeview(card_mat, columns=("materia", "docente"), show="headings", selectmode="browse")
-        self.tree_gm.heading("materia", text="Materia")
-        self.tree_gm.heading("docente", text="Profesor asignado")
-        self.tree_gm.column("materia", width=220)
-        self.tree_gm.column("docente", width=230)
-        self.tree_gm.pack(fill="both", expand=True)
+        banner_co = tk.Frame(tab, bg=SELECCION, highlightbackground=NAVY, highlightthickness=1, padx=10, pady=6)
+        banner_co.pack(fill="x", pady=(6, 0))
+        self.lbl_corte = tk.Label(banner_co, text="", font=fuente(9, "bold"), bg=SELECCION, fg=NAVY, anchor="w")
+        self.lbl_corte.pack(fill="x")
 
-        card_alu = tarjeta(split, padx=12, pady=10)
-        card_alu.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
-        tk.Label(card_alu, text="Alumnos inscritos en el grupo", font=fuente(10, "bold"),
-                 bg=WHITE, fg=INK).pack(anchor="w", pady=(0, 6))
-        self.tree_ga = ttk.Treeview(card_alu, columns=("matricula", "alumno", "estatus"), show="headings", selectmode="browse")
-        self.tree_ga.heading("matricula", text="Matrícula")
-        self.tree_ga.heading("alumno", text="Nombre completo")
-        self.tree_ga.heading("estatus", text="Estatus")
-        self.tree_ga.column("matricula", width=110)
-        self.tree_ga.column("alumno", width=240)
-        self.tree_ga.column("estatus", width=85, anchor="center")
-        self.tree_ga.pack(fill="both", expand=True)
+    def _construir_adeudos(self):
+        tab = ttk.Frame(self.notebook, padding=10)
+        self.notebook.add(tab, text="Adeudos de mensualidades")
+        f = ttk.Frame(tab)
+        f.pack(fill="x")
+        ttk.Label(f, text="Grupo").grid(row=0, column=0, sticky="w")
+        self.combo_grupo = ttk.Combobox(f, state="readonly", width=44, values=[TODOS])
+        self.combo_grupo.current(0)
+        self.combo_grupo.grid(row=1, column=0, padx=(0, 10))
+        ttk.Label(f, text="Desde (mes / año)").grid(row=0, column=1, sticky="w")
+        d = ttk.Frame(f)
+        d.grid(row=1, column=1, padx=(0, 10))
+        self.combo_mes_desde = ttk.Combobox(d, state="readonly", values=MESES, width=11)
+        self.combo_mes_desde.pack(side="left")
+        self.spin_ano_desde = ttk.Spinbox(d, from_=2020, to=2100, width=6)
+        self.spin_ano_desde.pack(side="left", padx=(4, 0))
+        ttk.Label(f, text="Hasta (mes / año)").grid(row=0, column=2, sticky="w")
+        h = ttk.Frame(f)
+        h.grid(row=1, column=2, padx=(0, 10))
+        self.combo_mes_hasta = ttk.Combobox(h, state="readonly", values=MESES, width=11)
+        self.combo_mes_hasta.pack(side="left")
+        self.spin_ano_hasta = ttk.Spinbox(h, from_=2020, to=2100, width=6)
+        self.spin_ano_hasta.pack(side="left", padx=(4, 0))
+        ttk.Label(f, text="Fecha de corte").grid(row=0, column=3, sticky="w")
+        ent_corte = ttk.Entry(f, textvariable=self.var_corte_adeudos, width=12)
+        ent_corte.grid(row=1, column=3, padx=(0, 10))
+        vincular_validacion(ent_corte, self.var_corte_adeudos, tipo="fecha", obligatorio=True, es_fecha=True)
 
-        # --- Pestaña 2: Por Profesor ---
-        tab_doc = ttk.Frame(nb, padding=10)
-        nb.add(tab_doc, text="Por Profesor (Carga académica)")
+        self.btn_generar_adeudos = ttk.Button(f, text="Generar", style="Primary.TButton")
+        self.btn_generar_adeudos.grid(row=1, column=4, padx=(0, 6))
+        self.btn_exportar_adeudos = ttk.Button(f, text="Exportar PDF", style="Dark.TButton")
+        self.btn_exportar_adeudos.grid(row=1, column=5)
+        ttk.Label(tab, text="Resumen de adeudos por grupo (solo cuentan meses vencidos a la fecha de corte).",
+                  foreground="#475569").pack(anchor="w", pady=(6, 6))
 
-        top_d = tk.Frame(tab_doc, bg=WHITE, padx=10, pady=8)
-        top_d.pack(fill="x", pady=(0, 8))
-        tk.Label(top_d, text="Seleccionar profesor:", font=fuente(9, "bold"), bg=WHITE, fg=INK).pack(side="left")
-        self.combo_docente = ttk.Combobox(top_d, state="readonly", width=48)
-        self.combo_docente.pack(side="left", padx=8)
-        self.combo_docente.bind("<<ComboboxSelected>>", lambda _e: self._al_cambiar_docente())
-        self.lbl_resumen_doc = tk.Label(top_d, text="", font=fuente(9, "bold"), bg=WHITE, fg=NAVY)
-        self.lbl_resumen_doc.pack(side="right")
+        cols = (("grupo", "Grupo"), ("turno", "Turno"), ("alumnos", "Alumnos con adeudo"),
+                ("meses", "Meses adeudados"), ("base", "Base"), ("recargo", "Recargo"), ("total", "Total"))
+        self.tree_grupos = _tabla(tab, cols, (120, 120, 160, 150, 130, 130, 140), altura=12,
+                                  numericas=("alumnos", "meses", "base", "recargo", "total"))
+        self.tree_grupos.pack(fill="both", expand=True)
 
-        card_doc = tarjeta(tab_doc, padx=12, pady=10)
-        card_doc.pack(fill="both", expand=True)
-        cols_d = ("materia", "grupo", "turno", "modalidad", "ciclo")
-        self.tree_doc = ttk.Treeview(card_doc, columns=cols_d, show="headings", selectmode="browse")
-        for c, t, w in zip(cols_d, ("Materia", "Grupo", "Turno", "Modalidad", "Ciclo escolar"),
-                           (280, 100, 120, 140, 150)):
-            self.tree_doc.heading(c, text=t)
-            self.tree_doc.column(c, width=w)
-        self.tree_doc.pack(fill="both", expand=True)
+        banner_ad = tk.Frame(tab, bg=SELECCION, highlightbackground=NAVY, highlightthickness=1, padx=10, pady=6)
+        banner_ad.pack(fill="x", pady=(8, 0))
+        self.lbl_adeudos = tk.Label(banner_ad, text="", font=fuente(9, "bold"), bg=SELECCION, fg=NAVY, anchor="w")
+        self.lbl_adeudos.pack(fill="x")
 
-        self.cargar_todo()
+    def vincular(self, ctrl):
+        self.btn_generar_adeudos.configure(command=ctrl.generar_adeudos)
+        self.btn_exportar_adeudos.configure(command=ctrl.exportar_adeudos)
+        self.btn_generar_corte.configure(command=ctrl.generar_corte)
+        self.btn_exportar_corte.configure(command=ctrl.exportar_corte)
 
-    def cargar_todo(self):
+    def set_permisos(self, es_admin: bool, username: str):
+        if es_admin:
+            self.combo_usuario.configure(state="readonly")
+        else:
+            self.combo_usuario.configure(values=[username], state="disabled")
+            self.combo_usuario.current(0)
+
+    @staticmethod
+    def _entero(spin) -> int | None:
         try:
-            self._grupos = self.grupo_model.listar()
-            etiquetas_g = [
-                f"{g['grado_grupo']} · {g['turno']} · {g['modalidad_educativa']} · {g.get('ciclo_escolar') or 'Sin ciclo'}"
-                for g in self._grupos
-            ]
-            self.combo_grupo.configure(values=etiquetas_g)
-            if etiquetas_g:
-                self.combo_grupo.current(0)
-                self._al_cambiar_grupo()
-            else:
-                self.lbl_resumen_grupo.configure(text="Sin grupos registrados")
+            return int(spin.get())
+        except ValueError:
+            return None
 
-            self._docentes = self.asignacion_model.docentes(solo_activos=False)
-            etiquetas_d = [
-                f"{d['primer_apellido']} {d.get('segundo_apellido') or ''} {d['nombre']}".replace("  ", " ").strip()
-                + ("" if d["estatus"] else " (INACTIVO)")
-                for d in self._docentes
-            ]
-            self.combo_docente.configure(values=etiquetas_d)
-            if etiquetas_d:
-                self.combo_docente.current(0)
-                self._al_cambiar_docente()
-            else:
-                self.lbl_resumen_doc.configure(text="Sin docentes registrados")
-        except Exception as e:
-            self.mostrar_error("Error al consultar", str(e))
+    def filtros_adeudos(self) -> dict:
+        i = self.combo_grupo.current()
+        return {"indice_grupo": i - 1 if i > 0 else None,
+                "mes_desde": self.combo_mes_desde.current() + 1, "ano_desde": self._entero(self.spin_ano_desde),
+                "mes_hasta": self.combo_mes_hasta.current() + 1, "ano_hasta": self._entero(self.spin_ano_hasta),
+                "corte": self.var_corte_adeudos.get().strip()}
 
-    def _al_cambiar_grupo(self):
-        idx = self.combo_grupo.current()
-        if idx < 0 or idx >= len(self._grupos):
-            return
-        g = self._grupos[idx]
-        asigs = self.asignacion_model.listar(id_grupo=g["id_grupo"])
-        alumnos = self.alumno_model.listar(id_grupo=g["id_grupo"])
+    def filtros_corte(self) -> dict:
+        i = self.combo_usuario.current()
+        return {"desde": self.var_desde.get().strip(), "hasta": self.var_hasta.get().strip(),
+                "indice_usuario": i - 1 if i > 0 else None}
 
-        self.tree_gm.delete(*self.tree_gm.get_children())
-        for a in asigs:
-            self.tree_gm.insert("", "end", values=(a["nombre_materia"], a["docente"]))
+    def pedir_ruta_guardado(self, sugerido: str) -> str | None:
+        return filedialog.asksaveasfilename(parent=self, defaultextension=".pdf", initialfile=sugerido,
+                                            filetypes=[("Documento PDF", "*.pdf")]) or None
 
-        self.tree_ga.delete(*self.tree_ga.get_children())
-        for al in alumnos:
-            nom = f"{al['primer_apellido']} {al.get('segundo_apellido') or ''} {al['nombre']}".replace("  ", " ").strip()
-            self.tree_ga.insert("", "end", values=(al["matricula"], nom, al["estatus"]))
+    def set_valores_iniciales(self, desde: date, hasta: date, hoy: date):
+        self.combo_mes_desde.current(desde.month - 1)
+        self.spin_ano_desde.set(desde.year)
+        self.combo_mes_hasta.current(hasta.month - 1)
+        self.spin_ano_hasta.set(hasta.year)
+        self.var_corte_adeudos.set(hoy.strftime("%d/%m/%Y"))
+        self.var_desde.set(hoy.strftime("%d/%m/%Y"))
+        self.var_hasta.set(hoy.strftime("%d/%m/%Y"))
 
-        self.lbl_resumen_grupo.configure(text=f"{len(asigs)} materia(s)  ·  {len(alumnos)} alumno(s)")
+    def cargar_grupos(self, etiquetas: list[str]):
+        self.combo_grupo.configure(values=[TODOS, *etiquetas])
 
-    def _al_cambiar_docente(self):
-        idx = self.combo_docente.current()
-        if idx < 0 or idx >= len(self._docentes):
-            return
-        d = self._docentes[idx]
-        asigs = self.asignacion_model.listar(id_docente=d["id_personal"])
-        self.tree_doc.delete(*self.tree_doc.get_children())
-        for a in asigs:
-            self.tree_doc.insert("", "end", values=(
-                a["nombre_materia"], a["grado_grupo"], a["turno"],
-                a["modalidad_educativa"], a.get("ciclo_escolar") or "—",
+    def cargar_usuarios(self, nombres: list[str]):
+        self.combo_usuario.configure(values=[TODOS, *nombres])
+
+    def mostrar_adeudos(self, alumnos: list[dict], grupos: list[dict], totales: dict):
+        self.tree_grupos.delete(*self.tree_grupos.get_children())
+        for idx, g in enumerate(grupos):
+            cebra = "par" if idx % 2 == 0 else "impar"
+            self.tree_grupos.insert("", "end", tags=(cebra,), values=(
+                g["grupo"], g["turno"], g["alumnos"], g["meses"],
+                dinero(g["base"]), dinero(g["recargo"]), dinero(g["total"])
             ))
-        self.lbl_resumen_doc.configure(text=f"{len(asigs)} clase(s) asignada(s)")
+        self.lbl_adeudos.configure(
+            text=f"Alumnos con adeudo: {totales['alumnos']}   |   Meses: {totales['meses']}   |   "
+                 f"Base: {dinero(totales['base'])}   |   Recargos: {dinero(totales['recargo'])}   |   "
+                 f"TOTAL ADEUDADO: {dinero(totales['total'])}"
+        )
+
+    def mostrar_corte(self, res: dict):
+        for tree in (self.tree_usuarios, self.tree_conceptos, self.tree_detalle):
+            tree.delete(*tree.get_children())
+        for idx, u in enumerate(res["por_usuario"]):
+            self.tree_usuarios.insert("", "end", tags=("par" if idx % 2 == 0 else "impar",),
+                                      values=(u["usuario"], u["pagos"], dinero(u["ingresos"]),
+                                              u["cancelaciones"], dinero(u["cancelado"]), dinero(u["neto"])))
+        for idx, c in enumerate(res["por_concepto"]):
+            self.tree_conceptos.insert("", "end", tags=("par" if idx % 2 == 0 else "impar",),
+                                       values=(c["concepto"], c["pagos"], dinero(c["ingresos"]),
+                                               dinero(c["cancelado"]), dinero(c["neto"])))
+        for idx, p in enumerate(res["detalle"]):
+            cebra = "par" if idx % 2 == 0 else "impar"
+            periodo = f"{p['mes_pagado']:02d}/{p['ano_pagado']}" if p["mes_pagado"] else "—"
+            cancelacion = ""
+            if p["estatus_pago"] == "CANCELADO":
+                cuando = p["fecha_cancelacion"].strftime("%d/%m/%Y %H:%M") if p.get("fecha_cancelacion") else "sin fecha registrada"
+                cancelacion = f"{cuando} · {p.get('cancelo') or '—'}"
+            extra = () if p["movimiento"] == "COBRO" else ("cancelado",)
+            self.tree_detalle.insert("", "end", iid=str(p["id_pago"]),
+                                     tags=(cebra, *extra), values=(
+                str(p["folio"]).upper(), p["fecha_pago"].strftime("%d/%m/%Y %H:%M"),
+                f"{p['matricula']} {p['alumno']}", p["nombre_concepto"], periodo,
+                dinero(p["monto_base"]), dinero(p["monto_recargo"]),
+                dinero(p["monto_total"]), p["username"], p["movimiento"], cancelacion
+            ))
+        ing, can = res["ingresos"], res["cancelaciones"]
+        self.lbl_corte.configure(
+            text=f"Ingresos: {dinero(ing['total'])} ({ing['pagos']} cobros)   |   Recargos incluidos: {dinero(ing['recargo'])}   |   "
+                 f"Cancelaciones: {dinero(can['total'])} ({can['cantidad']})   |   NETO EN CAJA: {dinero(res['neto'])}"
+        )
