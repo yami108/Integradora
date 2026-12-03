@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass, asdict
+from datetime import date
 from typing import Optional
 
 from models.conexion import BaseModel
@@ -8,6 +9,22 @@ TIPOS_PERSONAL = ("DOCENTE", "ADMINISTRATIVO", "DIRECTIVO")
 CAMPOS_URL = ("curriculum_url", "acta_nacimiento_url", "ine_url", "titulo_url",
               "cedula_profesional_url", "comprobante_domicilio_url")
 _PATRON_NOMBRE = re.compile(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s.'-]+$")
+_PATRON_CURP = re.compile(
+    r"^[A-Z][AEIOUX][A-Z]{2}\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])"
+    r"[HM](AS|BC|BS|CC|CL|CM|CS|CH|DF|DG|GT|GR|HG|JC|MC|MN|MS|NT|NL|OC|PL|QT|QR|SP|SL|SR|TC|TS|TL|VZ|YN|ZS|NE)"
+    r"[B-DF-HJ-NP-TV-Z]{3}[0-9A-Z]\d$"
+)
+_PATRON_RFC = re.compile(
+    r"^[A-Z&Ñ]{3,4}\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])[A-Z0-9]{3}$"
+)
+
+
+def _validar_fecha_yy_mm_dd(yy: str, mm: str, dd: str) -> bool:
+    try:
+        date(2000 + int(yy), int(mm), int(dd))
+        return True
+    except ValueError:
+        return False
 
 
 @dataclass
@@ -49,10 +66,14 @@ class Personal:
                 raise ValueError(f"{etiqueta} solo puede contener letras y espacios.")
         if max(len(self.nombre), len(self.primer_apellido), len(self.segundo_apellido or "")) > 150:
             raise ValueError("Los nombres y apellidos no pueden exceder 150 caracteres.")
-        if len(self.curp) != 18 or not self.curp.isalnum():
-            raise ValueError("La CURP debe tener exactamente 18 caracteres alfanuméricos.")
-        if len(self.rfc) not in (12, 13) or not self.rfc.isalnum():
-            raise ValueError("El RFC debe tener 12 o 13 caracteres alfanuméricos.")
+        if not _PATRON_CURP.match(self.curp) or not _validar_fecha_yy_mm_dd(
+            self.curp[4:6], self.curp[6:8], self.curp[8:10]
+        ):
+            raise ValueError("La CURP no tiene un formato válido (ej. ABCD900101HDGRRL01).")
+        if not _PATRON_RFC.match(self.rfc) or not _validar_fecha_yy_mm_dd(
+            self.rfc[-9:-7], self.rfc[-7:-5], self.rfc[-5:-3]
+        ):
+            raise ValueError("El RFC no tiene un formato válido (ej. ABCD900101XYZ).")
         for campo in CAMPOS_URL:
             if len(getattr(self, campo) or "") > 255:
                 raise ValueError(f"La ruta del documento ({campo}) excede 255 caracteres.")

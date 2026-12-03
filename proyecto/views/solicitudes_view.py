@@ -8,6 +8,14 @@ from views.theme import (BORDER, INK, MUTED, NAVY, ROJO, VERDE, WHITE,
                          fuente, tarjeta, vincular_validacion)
 
 
+def _normalizar_hora(txt: str) -> str:
+    limpio = txt.strip()
+    if limpio.isdigit() and len(limpio) in (3, 4):
+        dig = limpio.zfill(4)
+        return f"{dig[:2]}:{dig[2:]}"
+    return limpio
+
+
 def _parsear_rango_horas(fecha_str: str, inicio_str: str, fin_str: str) -> tuple[datetime, datetime]:
     try:
         fecha_base = datetime.strptime(fecha_str.strip(), "%d/%m/%Y").date()
@@ -15,7 +23,7 @@ def _parsear_rango_horas(fecha_str: str, inicio_str: str, fin_str: str) -> tuple
         raise ValueError("Use el formato dd/mm/aaaa para la fecha (ej. 29/11/2026).") from None
 
     def _hora(txt: str) -> tuple[int, int, bool]:
-        limpio = txt.strip()
+        limpio = _normalizar_hora(txt)
         if limpio == "24:00":
             return 0, 0, True
         try:
@@ -82,11 +90,11 @@ class SolicitudExtraDialog(tk.Toplevel, MensajesMixin):
 
         ent_ini = ttk.Entry(grid, textvariable=self.var_inicio, width=12)
         ent_ini.grid(row=1, column=1, sticky="ew", padx=6, pady=(3, 0))
-        vincular_validacion(ent_ini, self.var_inicio, tipo="hora", obligatorio=True, max_len=5)
+        vincular_validacion(ent_ini, self.var_inicio, tipo="hora", obligatorio=True, max_len=5, es_hora=True)
 
         ent_fin = ttk.Entry(grid, textvariable=self.var_fin, width=12)
         ent_fin.grid(row=1, column=2, sticky="ew", pady=(3, 0))
-        vincular_validacion(ent_fin, self.var_fin, tipo="hora", obligatorio=True, max_len=5)
+        vincular_validacion(ent_fin, self.var_fin, tipo="hora", obligatorio=True, max_len=5, es_hora=True)
 
         tk.Label(marco, text="Motivo de la solicitud *", font=fuente(9, "bold"), bg=WHITE, fg=INK).pack(anchor="w", pady=(6, 3))
         self.txt_motivo = tk.Text(marco, height=3, width=48, font=fuente(9), relief="solid", bd=1)
@@ -158,11 +166,11 @@ class AprobarSolicitudDialog(tk.Toplevel, MensajesMixin):
 
         ent_ini = ttk.Entry(grid, textvariable=self.var_inicio, width=12)
         ent_ini.grid(row=1, column=1, sticky="ew", padx=6, pady=(3, 0))
-        vincular_validacion(ent_ini, self.var_inicio, tipo="hora", obligatorio=True, max_len=5)
+        vincular_validacion(ent_ini, self.var_inicio, tipo="hora", obligatorio=True, max_len=5, es_hora=True)
 
         ent_fin = ttk.Entry(grid, textvariable=self.var_fin, width=12)
         ent_fin.grid(row=1, column=2, sticky="ew", pady=(3, 0))
-        vincular_validacion(ent_fin, self.var_fin, tipo="hora", obligatorio=True, max_len=5)
+        vincular_validacion(ent_fin, self.var_fin, tipo="hora", obligatorio=True, max_len=5, es_hora=True)
 
         pie = tk.Frame(marco, bg=WHITE)
         pie.pack(fill="x", pady=(16, 0))
@@ -216,12 +224,12 @@ class SolicitudesView(ttk.Frame, MensajesMixin):
         tk.Label(fila, text="Desde (HH:MM):", font=fuente(9, "bold"), bg=WHITE).pack(side="left")
         ent_ini = ttk.Entry(fila, textvariable=self.var_inicio, width=8)
         ent_ini.pack(side="left", padx=(4, 12))
-        vincular_validacion(ent_ini, self.var_inicio, tipo="hora", obligatorio=True, max_len=5)
+        vincular_validacion(ent_ini, self.var_inicio, tipo="hora", obligatorio=True, max_len=5, es_hora=True)
 
         tk.Label(fila, text="Hasta (HH:MM):", font=fuente(9, "bold"), bg=WHITE).pack(side="left")
         ent_fin = ttk.Entry(fila, textvariable=self.var_fin, width=8)
         ent_fin.pack(side="left", padx=(4, 12))
-        vincular_validacion(ent_fin, self.var_fin, tipo="hora", obligatorio=True, max_len=5)
+        vincular_validacion(ent_fin, self.var_fin, tipo="hora", obligatorio=True, max_len=5, es_hora=True)
 
         tk.Label(fila, text="Motivo:", font=fuente(9, "bold"), bg=WHITE).pack(side="left")
         self.entry_motivo = ttk.Entry(fila, textvariable=self.var_motivo)

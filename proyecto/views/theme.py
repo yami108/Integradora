@@ -200,6 +200,36 @@ def _fecha_parcial_posible(texto: str) -> tuple[bool, str]:
     return True, ""
 
 
+def _hora_parcial_posible(texto: str) -> tuple[bool, str]:
+    """Valida mientras el usuario escribe una hora HH:MM de 24 horas (acepta hasta 24:00)."""
+    if len(texto) > 5:
+        return False, "Máximo 5 caracteres (HH:MM)."
+    partes = texto.split(":")
+    if len(partes) > 2:
+        return False, "Formato HH:MM."
+
+    hora_s = partes[0]
+    if len(hora_s) > 2 or (hora_s and not hora_s.isdigit()):
+        return False, "Hora inválida."
+    if len(hora_s) == 1 and int(hora_s) > 2:
+        return False, "La hora debe ir de 00 a 24."
+    if len(hora_s) == 2 and int(hora_s) > 24:
+        return False, "La hora no puede pasar de 24."
+
+    if len(partes) == 2:
+        min_s = partes[1]
+        if len(min_s) > 2 or (min_s and not min_s.isdigit()):
+            return False, "Minutos inválidos."
+        if len(min_s) >= 1 and int(hora_s) == 24 and any(c != "0" for c in min_s):
+            return False, "Después de 24:00 use 00:xx."
+        if len(min_s) == 1 and int(min_s) > 5:
+            return False, "Los minutos van de 00 a 59."
+        if len(min_s) == 2 and int(min_s) > 59:
+            return False, "Minutos inválidos (00 a 59)."
+
+    return True, ""
+
+
 def vincular_validacion(
     entry: ttk.Entry | ttk.Spinbox,
     variable: tk.StringVar,
@@ -209,16 +239,17 @@ def vincular_validacion(
     min_len: int = 0,
     max_len: int = 0,
     es_fecha: bool = False,
+    es_hora: bool = False,
 ) -> callable:
     """
     Bloquea físicamente cualquier tecla que no corresponda al tipo de campo,
-    pone diagonales automáticas en fechas y valida antes de guardar.
+    pone diagonales/dos puntos automáticos en fechas/horas y valida antes de guardar.
     """
     patron, msg_formato = _REGLAS_VALIDACION.get(tipo, _REGLAS_VALIDACION["texto"])
-    actualizando_fecha = False
+    actualizando_auto = False
 
     def _al_teclear(propuesto: str, accion: str) -> bool:
-        if actualizando_fecha:
+        if actualizando_auto:
             return True
         if propuesto == "":
             if label_error:
@@ -235,16 +266,39 @@ def vincular_validacion(
                 label_error.configure(text="")
             if accion == "1" and len(propuesto) in (2, 5) and not propuesto.endswith("/"):
                 def _poner_barra():
-                    nonlocal actualizando_fecha
-                    actualizando_fecha = True
+                    nonlocal actualizando_auto
+                    actualizando_auto = True
                     try:
                         val = variable.get()
                         if len(val) in (2, 5) and not val.endswith("/"):
                             variable.set(val + "/")
                             entry.icursor("end")
                     finally:
-                        actualizando_fecha = False
+                        actualizando_auto = False
                 entry.after_idle(_poner_barra)
+            return True
+
+        if es_hora:
+            ok, msg = _hora_parcial_posible(propuesto)
+            if not ok:
+                if label_error:
+                    label_error.configure(text=msg)
+                entry.bell()
+                return False
+            if label_error:
+                label_error.configure(text="")
+            if accion == "1" and len(propuesto) == 2 and not propuesto.endswith(":"):
+                def _poner_dos_puntos():
+                    nonlocal actualizando_auto
+                    actualizando_auto = True
+                    try:
+                        val = variable.get()
+                        if len(val) == 2 and not val.endswith(":"):
+                            variable.set(val + ":")
+                            entry.icursor("end")
+                    finally:
+                        actualizando_auto = False
+                entry.after_idle(_poner_dos_puntos)
             return True
 
         if max_len and len(propuesto) > max_len:
@@ -275,6 +329,11 @@ def vincular_validacion(
                 label_error.configure(text="")
             return True
 
+        if es_hora and limpio.isdigit() and len(limpio) in (3, 4):
+            dig = limpio.zfill(4)
+            limpio = f"{dig[:2]}:{dig[2:]}"
+            variable.set(limpio)
+
         if not patron.match(limpio):
             if label_error:
                 label_error.configure(text=msg_formato)
@@ -291,6 +350,14 @@ def vincular_validacion(
             except ValueError:
                 if label_error:
                     label_error.configure(text="Fecha inválida (dd/mm/aaaa).")
+                return False
+
+        if es_hora and limpio != "24:00":
+            try:
+                datetime.strptime(limpio, "%H:%M")
+            except ValueError:
+                if label_error:
+                    label_error.configure(text="Hora inválida (HH:MM).")
                 return False
 
         if tipo == "decimal":

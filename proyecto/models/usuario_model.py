@@ -1,4 +1,7 @@
+import hashlib
+import hmac
 import re
+import secrets
 
 from models.conexion import BaseModel
 
@@ -9,15 +12,29 @@ _TIENE_NUMERO = re.compile(r"\d")
 
 
 class Seguridad:
-    """Guarda y verifica la contraseña."""
+    """Hashea y verifica contraseñas usando PBKDF2-SHA256 nativo de Python."""
+
+    _PREFIJO = "pbkdf2_sha256"
+    _ITERACIONES = 260_000
 
     @classmethod
     def hashear(cls, password: str) -> str:
-        return password
+        salt = secrets.token_hex(16)
+        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), cls._ITERACIONES)
+        return f"{cls._PREFIJO}${cls._ITERACIONES}${salt}${dk.hex()}"
 
-    @staticmethod
-    def verificar(password: str, almacenado: str) -> bool:
-        return password == almacenado
+    @classmethod
+    def verificar(cls, password: str, almacenado: str) -> bool:
+        if not almacenado:
+            return False
+        if not almacenado.startswith(f"{cls._PREFIJO}$"):
+            return hmac.compare_digest(password, almacenado)
+        try:
+            _, iter_str, salt, hash_hex = almacenado.split("$", 3)
+            dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), int(iter_str))
+            return hmac.compare_digest(dk.hex(), hash_hex)
+        except (ValueError, TypeError):
+            return False
 
 
 class UsuarioModel(BaseModel):
@@ -65,16 +82,19 @@ class UsuarioModel(BaseModel):
             "VALUES (%s, %s, %s, %s) RETURNING id_usuario",
             (id_personal, username, Seguridad.hashear(password), rol))["id_usuario"]
 
-    # ---------- autenticación ----------
-    def autenticar(self, username: str, password: str):
+def autenticar(self, username: str, password: str):
         fila = self._fetch_one(
             "SELECT u.id_usuario, u.id_personal, u.username, u.password_hash, u.rol, "
-            "       p.nombre, p.primer_apellido "
+            "       u.estatus AS u_estatus, p.estatus AS p_estatus, p.nombre, p.primer_apellido "
             "FROM ipr.usuarios u JOIN ipr.personal p USING (id_personal) "
-            "WHERE u.username = %s AND u.estatus = true AND p.estatus = true", (username.strip(),))
-        if fila and Seguridad.verificar(password, fila.pop("password_hash")):
-            return fila
-        return None
+            "WHERE lower(u.username) = lower(%s)", (username.strip(),))
+        if not fila:
+            raise ValueError(f"El usuario '{username.strip()}' no existe.")
+        if not fila.pop("u_estatus") or not fila.pop("p_estatus"):
+            raise ValueError("Esta cuenta o el personal asociado se encuentra inactivo.")
+        if not Seguridad.verificar(password, fila.pop("password_hash")):
+            return None
+        return fila
 
     # ---------- administración de cuentas (solo ADMINISTRADOR) ----------
     def listar(self):

@@ -45,6 +45,10 @@ class LoginController(BaseController):
 
         try:
             datos = self.usuario_model.autenticar(usuario, password)
+        except ValueError as e:
+            self.view.limpiar_password()
+            self.view.mostrar_mensaje(str(e))
+            return
         except ErrorBaseDatos as e:
             self.view.mostrar_error("Error de base de datos", str(e))
             return
@@ -59,7 +63,7 @@ class LoginController(BaseController):
             else:
                 intentos_rest = self.MAX_INTENTOS - self._fallos
                 self.view.mostrar_mensaje(
-                    f"Usuario o contraseña incorrectos ({intentos_rest} intento(s) restante(s))."
+                    f"Contraseña incorrecta ({intentos_rest} intento(s) restante(s))."
                 )
             return
 
