@@ -22,7 +22,7 @@ class CalculoPago:
 class CalculadoraRecargo:
     """
     La mensualidad e inscripción se cobran sin recargo del día 1 al `dia_limite` (5) del mes.
-    A partir del día siguiente al límite se aplica un recargo fijo único de $250.00.
+    A partir del día siguiente al límite se aplica un recargo fijo único configured en `recargo_diario` ($250.00).
     """
 
     def __init__(self, recargo_diario: Decimal = RECARGO_UNICO_MORA,
@@ -42,7 +42,7 @@ class CalculadoraRecargo:
                  fecha_inscripcion: date | None = None) -> CalculoPago:
         base = Decimal(monto_base).quantize(CENT, ROUND_HALF_UP)
         dias = self.dias_mora(mes, ano, fecha_pago.date(), fecha_inscripcion) if aplica_mora and mes and ano else 0
-        recargo = RECARGO_UNICO_MORA.quantize(CENT, ROUND_HALF_UP) if dias > 0 else Decimal("0.00")
+        recargo = self.recargo_diario.quantize(CENT, ROUND_HALF_UP) if dias > 0 else Decimal("0.00")
         return CalculoPago(base, dias, recargo, base + recargo, False)
 
 
@@ -103,7 +103,7 @@ class PagoModel(BaseModel):
         if usos:
             raise ValueError(f"No se puede eliminar '{clave_limpia}' porque ya tiene {usos} pago(s) registrado(s).")
         return self._execute("DELETE FROM ipr.catalogo_pagos WHERE upper(clave_concepto) = %s", (clave_limpia,)) > 0
-        
+
     def _concepto(self, clave: str):
         c = self._fetch_one("SELECT * FROM ipr.catalogo_pagos WHERE clave_concepto = %s", (clave,))
         if not c:

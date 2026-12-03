@@ -1,4 +1,4 @@
-"""Exportación de reportes a PDF con reportlab: estilo minimalista tipo documento contable."""
+"""Exportación de reportes a PDF con reportlab: estilo minimalista limpio."""
 import os
 from datetime import datetime
 from xml.sax.saxutils import escape
@@ -78,19 +78,29 @@ class GeneradorPDF:
             "meta": ParagraphStyle("meta", parent=base, fontSize=8, textColor=GRIS_MEDIO),
             "h2": ParagraphStyle("h2", parent=base, fontName="Helvetica-Bold", fontSize=9.5, leading=13,
                                  textColor=NEGRO, spaceBefore=14, spaceAfter=4),
-            "celda": ParagraphStyle("celda", parent=base, fontSize=7.5, leading=9.5),
-            "celda_b": ParagraphStyle("celda_b", parent=base, fontName="Helvetica-Bold", fontSize=7.5, leading=9.5),
+            "celda": ParagraphStyle("celda", parent=base, fontSize=7.8, leading=10, textColor=GRIS_OSCURO),
+            "celda_b": ParagraphStyle("celda_b", parent=base, fontName="Helvetica-Bold", fontSize=7.8,
+                                      leading=10, textColor=NEGRO),
             "celda_g": ParagraphStyle("celda_g", parent=base, fontSize=7.5, leading=9.5, textColor=GRIS_MEDIO),
-            "nota": ParagraphStyle("nota", parent=base, fontName="Helvetica-Oblique", fontSize=8, textColor=GRIS_MEDIO),
+            "nota": ParagraphStyle("nota", parent=base, fontName="Helvetica-Oblique", fontSize=7.8, textColor=GRIS_MEDIO),
         }
 
     # ---------- bloques minimalistas ----------
-    def _encabezado(self, titulo: str, generado_por: str, ancho: float) -> list:
+    def _encabezado(self, titulo: str, generado_por: str, filtros: list[tuple[str, str]], ancho: float) -> list:
+        filtros_visibles = [
+            f"<b>{_e(k)}:</b> {_e(v)}"
+            for k, v in filtros
+            if not k.lower().startswith("criterio")
+        ]
         izq = [
             Paragraph(self.INSTITUCION, self.st["inst"]),
             Paragraph(_e(titulo), self.st["titulo"]),
             Paragraph(f"Generado el {datetime.now():%d/%m/%Y a las %H:%M}  ·  {_e(generado_por)}", self.st["meta"]),
         ]
+        if filtros_visibles:
+            izq.append(Spacer(1, 3))
+            izq.append(Paragraph("   ·   ".join(filtros_visibles), self.st["celda"]))
+
         logo_path = _ruta_logo()
         if logo_path:
             try:
@@ -102,8 +112,8 @@ class GeneradorPDF:
                     ("LEFTPADDING", (0, 0), (-1, -1), 0),
                     ("RIGHTPADDING", (0, 0), (-1, -1), 0),
                     ("TOPPADDING", (0, 0), (-1, -1), 0),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-                    ("LINEBELOW", (0, 0), (-1, -1), 1.0, NEGRO),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                    ("LINEBELOW", (0, 0), (-1, -1), 0.9, NEGRO),
                 ]))
                 return [t, Spacer(1, 8)]
             except Exception:
@@ -114,32 +124,17 @@ class GeneradorPDF:
             ("LEFTPADDING", (0, 0), (-1, -1), 0),
             ("RIGHTPADDING", (0, 0), (-1, -1), 0),
             ("TOPPADDING", (0, 0), (-1, -1), 0),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-            ("LINEBELOW", (0, 0), (-1, -1), 1.0, NEGRO),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+            ("LINEBELOW", (0, 0), (-1, -1), 0.9, NEGRO),
         ]))
         return [t, Spacer(1, 8)]
 
-    def _filtros(self, filtros: list[tuple[str, str]], ancho: float) -> Table:
-        datos = [
-            [Paragraph(f"<b>{_e(k)}:</b>", self.st["celda_g"]), Paragraph(_e(v), self.st["celda"])]
-            for k, v in filtros
-        ]
-        t = Table(datos, colWidths=[4.0 * cm, ancho - 4.0 * cm], hAlign="LEFT")
-        t.setStyle(TableStyle([
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("LEFTPADDING", (0, 0), (-1, -1), 0),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-            ("TOPPADDING", (0, 0), (-1, -1), 1.5),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5),
-            ("LINEBELOW", (0, -1), (-1, -1), 0.5, GRIS_LINEA),
-        ]))
-        return t
-
     def _resumen_linea(self, items: list[tuple[str, str]], ancho: float) -> Table:
-        """Resumen horizontal limpio sin cajas de colores."""
+        """Resumen horizontal limpio sin cajas ni bordes cargados."""
         n = len(items)
         fila_etq = [Paragraph(_e(k.upper()), ParagraphStyle("re", parent=self.st["meta"], fontSize=7)) for k, _ in items]
-        fila_val = [Paragraph(f"<b>{_e(v)}</b>", ParagraphStyle("rv", parent=self.st["titulo"], fontSize=11)) for _, v in items]
+        fila_val = [Paragraph(f"<b>{_e(v)}</b>", ParagraphStyle("rv", parent=self.st["titulo"], fontSize=11.5))
+                    for _, v in items]
         t = Table([fila_etq, fila_val], colWidths=[ancho / n] * n, hAlign="LEFT")
         t.setStyle(TableStyle([
             ("LEFTPADDING", (0, 0), (-1, -1), 2),
@@ -147,29 +142,28 @@ class GeneradorPDF:
             ("TOPPADDING", (0, 0), (-1, 0), 4),
             ("BOTTOMPADDING", (0, 0), (-1, 0), 0),
             ("TOPPADDING", (0, 1), (-1, 1), 1),
-            ("BOTTOMPADDING", (0, 1), (-1, 1), 6),
+            ("BOTTOMPADDING", (0, 1), (-1, 1), 8),
             ("LINEBELOW", (0, 1), (-1, 1), 0.5, GRIS_LINEA),
         ]))
         return t
 
     def _tabla(self, encabezados, filas, anchos, numericas=(), extra=(), fila_total=False) -> Table:
-        """Tabla abierta estilo contable: solo líneas horizontales limpias."""
+        """Tabla abierta minimalista: sin rejilla interior para evitar ruido visual."""
         t = Table([encabezados, *filas], colWidths=anchos, repeatRows=1, hAlign="LEFT")
         estilo = [
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("FONTSIZE", (0, 0), (-1, 0), 7.5),
+            ("FONTSIZE", (0, 0), (-1, 0), 7.8),
             ("TEXTCOLOR", (0, 0), (-1, 0), NEGRO),
             ("LINEABOVE", (0, 0), (-1, 0), 0.8, NEGRO),
-            ("LINEBELOW", (0, 0), (-1, 0), 0.8, NEGRO),
+            ("LINEBELOW", (0, 0), (-1, 0), 0.6, NEGRO),
             ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
-            ("FONTSIZE", (0, 1), (-1, -1), 7.5),
+            ("FONTSIZE", (0, 1), (-1, -1), 7.8),
             ("TEXTCOLOR", (0, 1), (-1, -1), GRIS_OSCURO),
-            ("LINEBELOW", (0, 1), (-1, -1), 0.25, GRIS_LINEA),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("LEFTPADDING", (0, 0), (-1, -1), 2.5),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 2.5),
-            ("TOPPADDING", (0, 0), (-1, -1), 3.5),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
         ]
         for c in numericas:
             estilo.append(("ALIGN", (c, 0), (c, -1), "RIGHT"))
@@ -177,9 +171,11 @@ class GeneradorPDF:
             estilo += [
                 ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
                 ("TEXTCOLOR", (0, -1), (-1, -1), NEGRO),
-                ("LINEABOVE", (0, -1), (-1, -1), 0.8, NEGRO),
-                ("LINEBELOW", (0, -1), (-1, -1), 1.2, NEGRO),
+                ("LINEABOVE", (0, -1), (-1, -1), 0.6, GRIS_LINEA),
+                ("LINEBELOW", (0, -1), (-1, -1), 0.9, NEGRO),
             ]
+        else:
+            estilo.append(("LINEBELOW", (0, -1), (-1, -1), 0.6, GRIS_LINEA))
         t.setStyle(TableStyle([*estilo, *extra]))
         return t
 
@@ -200,16 +196,14 @@ class GeneradorPDF:
                                 bottomMargin=1.9 * cm, title="Reporte de adeudos de mensualidades",
                                 author=self.INSTITUCION)
         s = self.st
-        story = self._encabezado("Reporte de adeudos de mensualidades", generado_por, ancho)
+        story = self._encabezado("Reporte de adeudos de mensualidades", generado_por, filtros, ancho)
         story += [
-            self._filtros(filtros, ancho),
-            Spacer(1, 6),
             self._resumen_linea([
                 ("Alumnos con adeudo", str(totales["alumnos"])),
-                ("Meses adeudados", str(totales["meses"])),
+                ("Meses vencidos", str(totales["meses"])),
                 ("Importe base", _m(totales["base"])),
                 ("Recargos", _m(totales["recargo"])),
-                ("Total adeudado", _m(totales["total"])),
+                ("Total por cobrar", _m(totales["total"])),
             ], ancho),
         ]
         if not alumnos:
@@ -242,19 +236,19 @@ class GeneradorPDF:
             filas.append([a["matricula"].upper(), Paragraph(_e(a["alumno"].upper()), s["celda_b"]),
                           a["grupo"].upper(), _m(a["base"]), "", _m(a["recargo"]), _m(a["total"])])
             for m in a["meses"]:
-                filas.append(["", f"    {MESES[m.mes - 1]} {m.ano}", "", _m(m.base), str(m.dias_mora),
+                filas.append(["", f"    {MESES[m.mes - 1]} {m.ano}", "", _m(m.base), f"{m.dias_mora} d",
                               _m(m.recargo), _m(m.total)])
         filas.append(["", "TOTAL GENERAL", "", _m(totales["base"]), "", _m(totales["recargo"]), _m(totales["total"])])
         story += [
             Paragraph("Detalle por alumno", s["h2"]),
-            self._tabla(["Matrícula", "Alumno / periodo", "Grupo", "Base", "Días", "Recargo", "Total"], filas,
+            self._tabla(["Matrícula", "Alumno / Periodo", "Grupo", "Base", "Atraso", "Recargo", "Total"], filas,
                         [2.3 * cm, 5.0 * cm, 1.9 * cm, 2.4 * cm, 1.5 * cm, 2.4 * cm, 2.4 * cm],
                         numericas=(3, 4, 5, 6), extra=extra, fila_total=True),
         ]
         doc.build(story, canvasmaker=self._lienzo(f"{self.INSTITUCION}  ·  Reporte de adeudos", margen))
 
     # =====================================================================
-    # CORTE DE CAJA / VENTAS REALIZADAS
+    # CORTE DE CAJA
     # =====================================================================
     def corte_caja(self, ruta: str, res: dict, filtros: list[tuple[str, str]], generado_por: str) -> None:
         margen, ancho = 1.5 * cm, 24.9 * cm
@@ -262,13 +256,11 @@ class GeneradorPDF:
                                 topMargin=1.5 * cm, bottomMargin=1.9 * cm, title="Reporte de ingresos y corte de caja",
                                 author=self.INSTITUCION)
         s, ing, can = self.st, res["ingresos"], res["cancelaciones"]
-        story = self._encabezado("Reporte de ingresos y corte de caja", generado_por, ancho)
+        story = self._encabezado("Reporte de ingresos y corte de caja", generado_por, filtros, ancho)
         story += [
-            self._filtros(filtros, ancho),
-            Spacer(1, 6),
             self._resumen_linea([
-                ("Tickets cobrados", str(ing["pagos"])),
-                ("Ingresos brutos", _m(ing["total"])),
+                ("Pagos cobrados", str(ing["pagos"])),
+                ("Total cobrado", _m(ing["total"])),
                 ("Recargos incluidos", _m(ing["recargo"])),
                 (f"Cancelaciones ({can['cantidad']})", _m(can["total"])),
                 ("Neto en caja", _m(res["neto"])),
@@ -279,32 +271,55 @@ class GeneradorPDF:
             doc.build(story, canvasmaker=self._lienzo(f"{self.INSTITUCION}  ·  Corte de caja", margen))
             return
 
-        filas = [[u["usuario"], str(u["pagos"]), _m(u["ingresos"]), str(u["cancelaciones"]), _m(u["cancelado"]),
-                  _m(u["neto"])] for u in res["por_usuario"]]
-        filas.append(["TOTAL", str(ing["pagos"]), _m(ing["total"]), str(can["cantidad"]), _m(can["total"]), _m(res["neto"])])
-        story += [
-            Paragraph("Por usuario que recibe", s["h2"]),
-            self._tabla(["Usuario", "Tickets", "Ingresos", "Cancelaciones", "Cancelado", "Neto"], filas,
-                        [6.0 * cm, 2.6 * cm, 4.0 * cm, 3.4 * cm, 4.0 * cm, 4.9 * cm],
-                        numericas=(1, 2, 3, 4, 5), fila_total=True),
-        ]
+        # --- Dos tablas compactas lado a lado para ahorrar espacio y evitar repetición ---
+        gap = 0.8 * cm
+        w_mitad = (ancho - gap) / 2
 
-        filas = [[c["concepto"].upper(), str(c["pagos"]), _m(c["ingresos"]), _m(c["cancelado"]), _m(c["neto"])]
-                 for c in res["por_concepto"]]
-        filas.append(["TOTAL", str(ing["pagos"]), _m(ing["total"]), _m(can["total"]), _m(res["neto"])])
-        story += [
-            Paragraph("Por concepto cobrado", s["h2"]),
-            self._tabla(["Concepto", "Tickets", "Ingresos", "Cancelado", "Neto"], filas,
-                        [8.0 * cm, 2.6 * cm, 4.8 * cm, 4.8 * cm, 4.7 * cm],
-                        numericas=(1, 2, 3, 4), fila_total=True),
-        ]
+        filas_u = [[u["usuario"], str(u["pagos"]), _m(u["cancelado"]), _m(u["neto"])] for u in res["por_usuario"]]
+        filas_u.append(["TOTAL", str(ing["pagos"]), _m(can["total"]), _m(res["neto"])])
+        t_u = self._tabla(
+            ["Cajero", "Pagos", "Cancelado", "Neto"],
+            filas_u,
+            [w_mitad * 0.40, w_mitad * 0.16, w_mitad * 0.22, w_mitad * 0.22],
+            numericas=(1, 2, 3),
+            fila_total=True,
+        )
 
+        filas_c = [[c["concepto"].upper(), str(c["pagos"]), _m(c["cancelado"]), _m(c["neto"])]
+                   for c in res["por_concepto"]]
+        filas_c.append(["TOTAL", str(ing["pagos"]), _m(can["total"]), _m(res["neto"])])
+        t_c = self._tabla(
+            ["Concepto", "Pagos", "Cancelado", "Neto"],
+            filas_c,
+            [w_mitad * 0.44, w_mitad * 0.14, w_mitad * 0.21, w_mitad * 0.21],
+            numericas=(1, 2, 3),
+            fila_total=True,
+        )
+
+        bloque_resumen = Table(
+            [
+                [Paragraph("Por cajero", s["h2"]), "", Paragraph("Por concepto", s["h2"])],
+                [t_u, "", t_c],
+            ],
+            colWidths=[w_mitad, gap, w_mitad],
+            hAlign="LEFT",
+        )
+        bloque_resumen.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+            ("TOPPADDING", (0, 0), (-1, -1), 0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+        ]))
+        story.append(bloque_resumen)
+
+        # --- Detalle de movimientos ---
         filas, extra = [], []
         for p in res["detalle"]:
             gris = p["movimiento"] != "COBRO"
             est = s["celda_g"] if gris else s["celda"]
             est_b = s["celda_g"] if gris else s["celda_b"]
-            periodo = f"{p['mes_pagado']:02d}/{p['ano_pagado']}" if p["mes_pagado"] else "—"
+            periodo = f"{MESES[p['mes_pagado'] - 1]} {p['ano_pagado']}" if p["mes_pagado"] else "—"
             mov = f"<b>{_e(p['movimiento'])}</b>"
             if p["estatus_pago"] == "CANCELADO":
                 cuando = (f"{p['fecha_cancelacion']:%d/%m/%Y %H:%M}" if p.get("fecha_cancelacion")
@@ -331,14 +346,16 @@ class GeneradorPDF:
             ])
         story += [
             CondPageBreak(5 * cm),
-            Paragraph("Detalle de tickets emitidos", s["h2"]),
-            self._tabla(["Folio", "Fecha y hora", "Alumno", "Concepto", "Periodo", "Base", "Recargo", "Total",
-                         "Recibió", "Movimiento"], filas,
-                        [1.6 * cm, 2.4 * cm, 4.5 * cm, 2.8 * cm, 1.4 * cm, 1.7 * cm, 1.6 * cm, 1.9 * cm,
-                         1.8 * cm, 5.2 * cm], numericas=(5, 6, 7), extra=extra),
-            Spacer(1, 5),
-            Paragraph("Nota: Ingresos por fecha de pago; cancelaciones por fecha de cancelación. Neto = ingresos - cancelaciones.",
-                      s["nota"]),
+            Paragraph("Detalle de movimientos", s["h2"]),
+            self._tabla(
+                ["Folio", "Fecha y hora", "Alumno", "Concepto", "Periodo", "Base", "Recargo", "Total", "Cajero", "Estado"],
+                filas,
+                [1.5 * cm, 2.5 * cm, 4.9 * cm, 2.8 * cm, 1.5 * cm, 1.8 * cm, 1.6 * cm, 2.0 * cm, 2.0 * cm, 4.3 * cm],
+                numericas=(5, 6, 7),
+                extra=extra,
+            ),
+            Spacer(1, 6),
+            Paragraph("Nota: Los cobros y cancelaciones se registran en la fecha en que ocurrieron.", s["nota"]),
         ]
         firmas = Table([
             ["____________________________________", "____________________________________"],
@@ -349,5 +366,5 @@ class GeneradorPDF:
             ("FONTSIZE", (0, 0), (-1, -1), 8),
             ("TEXTCOLOR", (0, 1), (-1, 1), GRIS_OSCURO),
         ]))
-        story += [Spacer(1, 1.5 * cm), KeepTogether(firmas)]
+        story += [Spacer(1, 1.4 * cm), KeepTogether(firmas)]
         doc.build(story, canvasmaker=self._lienzo(f"{self.INSTITUCION}  ·  Corte de caja", margen))

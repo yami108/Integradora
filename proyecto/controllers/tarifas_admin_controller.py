@@ -15,6 +15,10 @@ class TarifasAdminController(BaseController):
 
     def refrescar(self):
         self.view.cargar_conceptos(self.pago_model.listar_conceptos())
+        try:
+            self.view.cargar_mora(self.pago_model._config.parametros_mora())
+        except ValueError:
+            pass
 
     @manejar_errores
     def actualizar_tarifa(self):
@@ -41,4 +45,18 @@ class TarifasAdminController(BaseController):
             return
         self.pago_model.eliminar_concepto(clave)
         self.view.mostrar_info("Concepto eliminado", f"Se eliminó '{clave}' del catálogo.")
+        self.refrescar()
+
+    @manejar_errores
+    def actualizar_mora(self):
+        self.sesion.requiere_admin("modificar los parámetros de recargo por mora")
+        monto_recargo, dia_limite = self.view.datos_mora()
+        cfg = self.pago_model._config
+        id_admin = self.sesion.id_usuario
+        cfg.actualizar(cfg.RECARGO_DIARIO, str(monto_recargo), id_admin)
+        cfg.actualizar(cfg.DIA_LIMITE, str(dia_limite), id_admin)
+        self.view.mostrar_info(
+            "Recargo actualizado",
+            f"Se aplicará un recargo de ${monto_recargo:,.2f} después del día {dia_limite} de cada mes.",
+        )
         self.refrescar()

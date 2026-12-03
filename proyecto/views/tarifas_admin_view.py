@@ -8,7 +8,7 @@ from views.theme import (INK, MUTED, NAVY, PAGE, ROJO, WHITE, aplicar_cebra,
 
 
 class TarifasAdminView(ttk.Frame, MensajesMixin):
-    """CRUD completo del Administrador para gestionar el catálogo de conceptos de pago y tarifas."""
+    """CRUD completo del Administrador para gestionar el catálogo de conceptos de pago, tarifas y mora."""
 
     def __init__(self, parent):
         super().__init__(parent, padding=6)
@@ -20,6 +20,9 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
         self.var_clave_edit = tk.StringVar()
         self.var_nombre_edit = tk.StringVar()
         self.var_monto_edit = tk.StringVar()
+
+        self.var_recargo_mora = tk.StringVar(value="250.00")
+        self.var_dia_limite = tk.StringVar(value="5")
         self._validadores: list[callable] = []
 
         cuerpo = tk.Frame(self, bg=PAGE)
@@ -52,45 +55,53 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
         col_der = tk.Frame(cuerpo, bg=PAGE)
         col_der.grid(row=0, column=1, sticky="nsew")
 
-        card_edit = tarjeta(col_der, padx=14, pady=12)
-        card_edit.pack(fill="x", pady=(0, 10))
+        # 1. Modificar tarifa seleccionada
+        card_edit = tarjeta(col_der, padx=14, pady=10)
+        card_edit.pack(fill="x", pady=(0, 8))
         tk.Label(card_edit, text="Modificar tarifa seleccionada", font=fuente(10, "bold"),
-                 bg=WHITE, fg=NAVY).pack(anchor="w", pady=(0, 4))
+                 bg=WHITE, fg=NAVY).pack(anchor="w", pady=(0, 2))
         tk.Label(card_edit, text="Selecciona un concepto de la tabla para actualizar su monto.",
-                 font=fuente(8), bg=WHITE, fg=MUTED).pack(anchor="w", pady=(0, 6))
+                 font=fuente(8), bg=WHITE, fg=MUTED).pack(anchor="w", pady=(0, 4))
 
         tk.Label(card_edit, text="Concepto:", font=fuente(9, "bold"), bg=WHITE).pack(anchor="w")
-        ttk.Entry(card_edit, textvariable=self.var_nombre_edit, state="readonly").pack(fill="x", pady=(2, 6))
+        ttk.Entry(card_edit, textvariable=self.var_nombre_edit, state="readonly").pack(fill="x", pady=(2, 4))
 
         tk.Label(card_edit, text="Nuevo monto base ($):", font=fuente(9, "bold"), bg=WHITE).pack(anchor="w")
         ent_me = ttk.Entry(card_edit, textvariable=self.var_monto_edit)
         ent_me.pack(fill="x", pady=(2, 0))
         err_me = tk.Label(card_edit, text="", font=fuente(8), bg=WHITE, fg=ROJO)
-        err_me.pack(anchor="w", pady=(0, 6))
+        err_me.pack(anchor="w", pady=(0, 4))
         self._validadores.append(vincular_validacion(ent_me, self.var_monto_edit, err_me, tipo="decimal", obligatorio=True))
 
         self.btn_guardar_tarifa = ttk.Button(card_edit, text="Guardar nuevo monto", style="Primary.TButton")
         self.btn_guardar_tarifa.pack(fill="x")
 
-        card_nuevo = tarjeta(col_der, padx=14, pady=12)
-        card_nuevo.pack(fill="x")
+        # 2. Agregar nuevo concepto
+        card_nuevo = tarjeta(col_der, padx=14, pady=10)
+        card_nuevo.pack(fill="x", pady=(0, 8))
         tk.Label(card_nuevo, text="Agregar nuevo concepto al catálogo", font=fuente(10, "bold"),
-                 bg=WHITE, fg=NAVY).pack(anchor="w", pady=(0, 6))
+                 bg=WHITE, fg=NAVY).pack(anchor="w", pady=(0, 4))
 
-        tk.Label(card_nuevo, text="Clave corta (ej. CERT, EX2):", font=fuente(9, "bold"), bg=WHITE).pack(anchor="w")
-        ent_cn = ttk.Entry(card_nuevo, textvariable=self.var_clave_nueva)
-        ent_cn.pack(fill="x", pady=(2, 0))
-        err_cn = tk.Label(card_nuevo, text="", font=fuente(8), bg=WHITE, fg=ROJO)
-        err_cn.pack(anchor="w", pady=(0, 4))
+        fila_cn = tk.Frame(card_nuevo, bg=WHITE)
+        fila_cn.pack(fill="x")
+        fila_cn.columnconfigure(0, weight=1)
+        fila_cn.columnconfigure(1, weight=2)
+
+        tk.Label(fila_cn, text="Clave corta:", font=fuente(9, "bold"), bg=WHITE).grid(row=0, column=0, sticky="w", padx=(0, 6))
+        tk.Label(fila_cn, text="Nombre del concepto:", font=fuente(9, "bold"), bg=WHITE).grid(row=0, column=1, sticky="w")
+
+        ent_cn = ttk.Entry(fila_cn, textvariable=self.var_clave_nueva)
+        ent_cn.grid(row=1, column=0, sticky="ew", padx=(0, 6), pady=(2, 0))
+        err_cn = tk.Label(fila_cn, text="", font=fuente(8), bg=WHITE, fg=ROJO)
+        err_cn.grid(row=2, column=0, sticky="w", padx=(0, 6))
         self._validadores.append(
             vincular_validacion(ent_cn, self.var_clave_nueva, err_cn, tipo="alfanum", obligatorio=True, max_len=10)
         )
 
-        tk.Label(card_nuevo, text="Nombre del concepto:", font=fuente(9, "bold"), bg=WHITE).pack(anchor="w")
-        ent_nn = ttk.Entry(card_nuevo, textvariable=self.var_nombre_nuevo)
-        ent_nn.pack(fill="x", pady=(2, 0))
-        err_nn = tk.Label(card_nuevo, text="", font=fuente(8), bg=WHITE, fg=ROJO)
-        err_nn.pack(anchor="w", pady=(0, 4))
+        ent_nn = ttk.Entry(fila_cn, textvariable=self.var_nombre_nuevo)
+        ent_nn.grid(row=1, column=1, sticky="ew", pady=(2, 0))
+        err_nn = tk.Label(fila_cn, text="", font=fuente(8), bg=WHITE, fg=ROJO)
+        err_nn.grid(row=2, column=1, sticky="w")
         self._validadores.append(
             vincular_validacion(ent_nn, self.var_nombre_nuevo, err_nn, tipo="letras", obligatorio=True, max_len=100)
         )
@@ -99,7 +110,7 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
         ent_mn = ttk.Entry(card_nuevo, textvariable=self.var_monto_nuevo)
         ent_mn.pack(fill="x", pady=(2, 0))
         err_mn = tk.Label(card_nuevo, text="", font=fuente(8), bg=WHITE, fg=ROJO)
-        err_mn.pack(anchor="w", pady=(0, 6))
+        err_mn.pack(anchor="w", pady=(0, 4))
         self._validadores.append(
             vincular_validacion(ent_mn, self.var_monto_nuevo, err_mn, tipo="decimal", obligatorio=True)
         )
@@ -107,11 +118,43 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
         self.btn_agregar_concepto = ttk.Button(card_nuevo, text="Agregar concepto", style="Primary.TButton")
         self.btn_agregar_concepto.pack(fill="x")
 
+        # 3. Configuración de recargo por mora
+        card_mora = tarjeta(col_der, padx=14, pady=10)
+        card_mora.pack(fill="x")
+        tk.Label(card_mora, text="Configuración de recargo por mora", font=fuente(10, "bold"),
+                 bg=WHITE, fg=NAVY).pack(anchor="w", pady=(0, 2))
+        tk.Label(card_mora, text="Aplica automáticamente en inscripción y mensualidad al pasar el día límite.",
+                 font=fuente(8), bg=WHITE, fg=MUTED).pack(anchor="w", pady=(0, 4))
+
+        fila_mora = tk.Frame(card_mora, bg=WHITE)
+        fila_mora.pack(fill="x")
+        fila_mora.columnconfigure(0, weight=1)
+        fila_mora.columnconfigure(1, weight=1)
+
+        tk.Label(fila_mora, text="Recargo fijo ($):", font=fuente(9, "bold"), bg=WHITE).grid(row=0, column=0, sticky="w", padx=(0, 6))
+        tk.Label(fila_mora, text="Día límite sin mora:", font=fuente(9, "bold"), bg=WHITE).grid(row=0, column=1, sticky="w")
+
+        ent_rec = ttk.Entry(fila_mora, textvariable=self.var_recargo_mora)
+        ent_rec.grid(row=1, column=0, sticky="ew", padx=(0, 6), pady=(2, 0))
+        err_rec = tk.Label(fila_mora, text="", font=fuente(8), bg=WHITE, fg=ROJO)
+        err_rec.grid(row=2, column=0, sticky="w", padx=(0, 6))
+        self._val_recargo = vincular_validacion(ent_rec, self.var_recargo_mora, err_rec, tipo="decimal", obligatorio=True)
+
+        ent_dia = ttk.Entry(fila_mora, textvariable=self.var_dia_limite)
+        ent_dia.grid(row=1, column=1, sticky="ew", pady=(2, 0))
+        err_dia = tk.Label(fila_mora, text="", font=fuente(8), bg=WHITE, fg=ROJO)
+        err_dia.grid(row=2, column=1, sticky="w")
+        self._val_dia = vincular_validacion(ent_dia, self.var_dia_limite, err_dia, tipo="entero", obligatorio=True, max_len=2)
+
+        self.btn_guardar_mora = ttk.Button(card_mora, text="Guardar recargo por mora", style="Primary.TButton")
+        self.btn_guardar_mora.pack(fill="x", pady=(4, 0))
+
     def vincular(self, ctrl):
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._al_seleccionar())
         self.btn_guardar_tarifa.configure(command=ctrl.actualizar_tarifa)
         self.btn_agregar_concepto.configure(command=ctrl.agregar_concepto)
         self.btn_eliminar_concepto.configure(command=ctrl.eliminar_concepto)
+        self.btn_guardar_mora.configure(command=ctrl.actualizar_mora)
 
     def cargar_conceptos(self, conceptos: list[dict]):
         self._conceptos = {c["clave_concepto"]: c for c in conceptos}
@@ -126,6 +169,10 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
                     f"${Decimal(c['monto_base']):,.2f}",
                 ),
             )
+
+    def cargar_mora(self, params: dict):
+        self.var_recargo_mora.set(f"{Decimal(params['recargo_diario']):.2f}")
+        self.var_dia_limite.set(str(int(params["dia_limite"])))
 
     def _al_seleccionar(self):
         sel = self.tree.selection()
@@ -165,6 +212,16 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
         return (self.var_clave_nueva.get().strip().upper(),
                 self.var_nombre_nuevo.get().strip().upper(),
                 monto)
+
+    def datos_mora(self) -> tuple[Decimal, int]:
+        if not (self._val_recargo() and self._val_dia()):
+            raise ValueError("Corrige los datos de recargo marcados en rojo.")
+        try:
+            monto = Decimal(self.var_recargo_mora.get().strip())
+            dia = int(self.var_dia_limite.get().strip())
+        except (InvalidOperation, ValueError):
+            raise ValueError("Capture un monto y un día límite válidos.") from None
+        return monto, dia
 
     def limpiar_nuevo(self):
         self.var_clave_nueva.set("")

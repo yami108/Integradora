@@ -76,7 +76,7 @@ def generar_ticket_pdf(pago: dict, alumno: dict, cajero: str = "") -> str:
     lineas_concepto = _envolver(concepto_txt, 36)
 
     obs_txt = _limpiar_pos(pago.get("observaciones") or "")
-    lineas_obs = _envolver(f"OBS: {obs_txt}", 38) if obs_txt else []
+    lineas_obs = _envolver(f"Observaciones: {obs_txt}", 38) if obs_txt else []
 
     es_cancelado = str(pago.get("estatus_pago", "")).upper() == "CANCELADO"
     logo = _obtener_logo_bn()

@@ -82,7 +82,8 @@ class UsuarioModel(BaseModel):
             "VALUES (%s, %s, %s, %s) RETURNING id_usuario",
             (id_personal, username, Seguridad.hashear(password), rol))["id_usuario"]
 
-def autenticar(self, username: str, password: str):
+    # ---------- autenticación ----------
+    def autenticar(self, username: str, password: str):
         fila = self._fetch_one(
             "SELECT u.id_usuario, u.id_personal, u.username, u.password_hash, u.rol, "
             "       u.estatus AS u_estatus, p.estatus AS p_estatus, p.nombre, p.primer_apellido "
