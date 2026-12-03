@@ -106,9 +106,6 @@ class PersonalView(ttk.Frame, MensajesMixin):
             )
         self.mb_docs.pack(side="left", padx=(0, 6))
 
-        self.lbl_lectura = ttk.Label(acciones, text="Modo consulta (solo lectura) — Doble clic para ver expediente",
-                                     style="Card.TLabel")
-
     def _abrir_doc_seleccionado(self, campo: str, etiqueta: str):
         id_per = self.seleccionado()
         if id_per is None:
@@ -135,16 +132,9 @@ class PersonalView(ttk.Frame, MensajesMixin):
         self.tree.bind("<Double-1>", lambda e: ctrl.editar())
 
     def set_permisos(self, es_admin: bool):
-        if es_admin:
-            for b in (self.btn_nuevo, self.btn_editar, self.btn_estatus):
-                b.pack_forget()
-            self.lbl_lectura.pack(side="left", padx=(6, 0))
-        else:
-            self.lbl_lectura.pack_forget()
-            for b in (self.btn_nuevo, self.btn_editar, self.btn_estatus):
-                b.pack(side="left", padx=(0, 6))
-            self.mb_docs.pack_forget()
-            self.mb_docs.pack(side="left", padx=(0, 6))
+        for b in (self.btn_nuevo, self.btn_editar, self.btn_estatus, self.mb_docs):
+            b.pack_forget()
+            b.pack(side="left", padx=(0, 6))
 
     def filtros(self) -> dict:
         tipo = self.combo_tipo.get()
@@ -194,10 +184,13 @@ class PersonalFormView(tk.Toplevel, MensajesMixin):
                       ("nombre", "primer_apellido", "segundo_apellido", "curp", "rfc",
                        *[c for c, _ in DOCUMENTOS])}
 
-        ttk.Label(marco, text="Tipo de personal *").grid(row=0, column=0, sticky="w", pady=4)
+        ttk.Label(marco, text="Tipo de personal *").grid(row=0, column=0, sticky="w", pady=(4, 0))
         tipos_visibles = [t for t in tipos if t != "SECRETARIA"]
         self.combo_tipo = ttk.Combobox(marco, state="readonly", values=tipos_visibles, width=30)
-        self.combo_tipo.grid(row=0, column=1, sticky="w", pady=4)
+        self.combo_tipo.grid(row=0, column=1, sticky="w", pady=(4, 0))
+        self.err_tipo = tk.Label(marco, text="", font=fuente(8), bg=PAGE, fg=ROJO)
+        self.err_tipo.grid(row=1, column=1, sticky="w")
+        self.combo_tipo.bind("<<ComboboxSelected>>", lambda _e: self._validar_tipo())
 
         filas = (
             ("nombre", "Nombre(s) *", "letras", True, 1, 150),
@@ -207,7 +200,7 @@ class PersonalFormView(tk.Toplevel, MensajesMixin):
             ("rfc", "RFC * (12-13)", "alfanum", True, 12, 13),
         )
         for idx, (clave, texto, tipo_val, oblig, min_l, max_l) in enumerate(filas):
-            r = 1 + idx * 2
+            r = 2 + idx * 2
             ttk.Label(marco, text=texto).grid(row=r, column=0, sticky="w", pady=(4, 0))
             ent = ttk.Entry(marco, textvariable=self._vars[clave], width=33)
             ent.grid(row=r, column=1, sticky="w", pady=(4, 0))
@@ -219,10 +212,10 @@ class PersonalFormView(tk.Toplevel, MensajesMixin):
                                         min_len=min_l, max_len=max_l)
                 )
 
-        ttk.Separator(marco).grid(row=12, column=0, columnspan=4, sticky="ew", pady=8)
+        ttk.Separator(marco).grid(row=13, column=0, columnspan=4, sticky="ew", pady=8)
         ttk.Label(marco, text="Documentos (ruta o URL de la nube, opcional)").grid(
-            row=13, column=0, columnspan=4, sticky="w")
-        for i, (clave, texto) in enumerate(DOCUMENTOS, start=14):
+            row=14, column=0, columnspan=4, sticky="w")
+        for i, (clave, texto) in enumerate(DOCUMENTOS, start=15):
             ttk.Label(marco, text=texto).grid(row=i, column=0, sticky="w", pady=3)
             ttk.Entry(marco, textvariable=self._vars[clave], width=46).grid(row=i, column=1, sticky="w", pady=3)
             if not solo_lectura:
@@ -232,7 +225,7 @@ class PersonalFormView(tk.Toplevel, MensajesMixin):
                 row=i, column=3, padx=(4, 0))
 
         pie = ttk.Frame(marco)
-        pie.grid(row=22, column=0, columnspan=4, sticky="e", pady=(12, 0))
+        pie.grid(row=23, column=0, columnspan=4, sticky="e", pady=(12, 0))
         self.btn_guardar = ttk.Button(pie, text="Guardar", style="Primary.TButton")
         self.btn_cancelar = ttk.Button(pie, text="Cerrar" if solo_lectura else "Cancelar")
         if not solo_lectura:
@@ -248,6 +241,13 @@ class PersonalFormView(tk.Toplevel, MensajesMixin):
         self.deiconify()
         self.grab_set()
 
+    def _validar_tipo(self) -> bool:
+        if not self.combo_tipo.get().strip():
+            self.err_tipo.configure(text="Selecciona un tipo de personal.")
+            return False
+        self.err_tipo.configure(text="")
+        return True
+
     def _examinar(self, clave: str):
         ruta = filedialog.askopenfilename(parent=self, title="Seleccionar documento")
         if ruta:
@@ -259,7 +259,9 @@ class PersonalFormView(tk.Toplevel, MensajesMixin):
         self.protocol("WM_DELETE_WINDOW", ctrl.cerrar_formulario)
 
     def datos(self) -> dict:
-        if not all(fn() for fn in self._validadores):
+        ok_tipo = self._validar_tipo()
+        ok_campos = all(fn() for fn in self._validadores)
+        if not (ok_tipo and ok_campos):
             raise ValueError("Revisa los campos marcados en rojo antes de guardar.")
         d = {}
         for k, v in self._vars.items():
@@ -274,3 +276,4 @@ class PersonalFormView(tk.Toplevel, MensajesMixin):
             var.set(val if clave.endswith("_url") else str(val).upper())
         tipo = "ADMINISTRATIVO" if fila["tipo_personal"] == "SECRETARIA" else fila["tipo_personal"]
         self.combo_tipo.set(tipo)
+        self.err_tipo.configure(text="")

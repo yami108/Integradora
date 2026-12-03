@@ -61,10 +61,6 @@ class UsuarioController(BaseController):
     def guardar(self):
         self.sesion.requiere_admin("la creación de cuentas")
         d = self._form.datos()
-        if d["indice"] < 0:
-            raise ValueError("Seleccione a la persona dueña de la cuenta.")
-        if d["password"] != d["confirmacion"]:
-            raise ValueError("Las contraseñas no coinciden.")
         persona = self._disponibles[d["indice"]]
         self.usuario_model.crear(persona["id_personal"], d["username"], d["password"], d["rol"],
                                  self.sesion.id_usuario)

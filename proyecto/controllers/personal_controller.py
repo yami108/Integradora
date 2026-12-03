@@ -4,7 +4,7 @@ from views.personal_view import PersonalFormView
 
 
 class PersonalController(BaseController):
-    """Gestión de personal (ADMINISTRATIVO). El ADMINISTRADOR tiene vista de solo lectura."""
+    """Gestión de personal (ADMINISTRADOR y ADMINISTRATIVO)."""
 
     def __init__(self, view, personal_model, sesion, on_volver):
         super().__init__(view, sesion)
@@ -43,22 +43,18 @@ class PersonalController(BaseController):
             raise ValueError("Seleccione a una persona de la lista.")
         return self._filas[id_personal]
 
-    # ---------- alta / edición / consulta ----------
+    # ---------- alta / edición ----------
     @manejar_errores
     def nuevo(self):
-        if self.sesion.es_admin:
-            raise ValueError("El Administrador tiene vista de solo lectura en Personal.")
         self._abrir_formulario("Nuevo personal", None, solo_lectura=False)
 
     @manejar_errores
     def editar(self):
         fila = self._seleccion()
-        if self.sesion.es_admin:
-            self._abrir_formulario(f"Consulta de expediente: {fila['nombre']} {fila['primer_apellido']}",
-                                   fila, solo_lectura=True)
-        else:
-            self._abrir_formulario(f"Editar: {fila['nombre']} {fila['primer_apellido']}",
-                                   fila, solo_lectura=False)
+        es_cuenta_admin = fila.get("rol") == "ADMINISTRADOR"
+        titulo = (f"Consulta de expediente: {fila['nombre']} {fila['primer_apellido']}"
+                  if es_cuenta_admin else f"Editar: {fila['nombre']} {fila['primer_apellido']}")
+        self._abrir_formulario(titulo, fila, solo_lectura=es_cuenta_admin)
 
     def _abrir_formulario(self, titulo: str, fila: dict | None, solo_lectura: bool = False):
         self.cerrar_formulario()
@@ -76,8 +72,6 @@ class PersonalController(BaseController):
 
     @manejar_errores
     def guardar(self):
-        if self.sesion.es_admin:
-            raise ValueError("El Administrador tiene vista de solo lectura en Personal.")
         d = self._form.datos()
         persona = Personal(id_personal=self._editando_id, **d)
         if self._editando_id is None:
@@ -92,8 +86,6 @@ class PersonalController(BaseController):
     # ---------- baja lógica ----------
     @manejar_errores
     def alternar_estatus(self):
-        if self.sesion.es_admin:
-            raise ValueError("El Administrador tiene vista de solo lectura en Personal.")
         fila = self._seleccion()
         activar = not fila["estatus"]
         nombre = f"{fila['nombre']} {fila['primer_apellido']}"
