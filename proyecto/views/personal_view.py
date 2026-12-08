@@ -106,6 +106,9 @@ class PersonalView(ttk.Frame, MensajesMixin):
             )
         self.mb_docs.pack(side="left", padx=(0, 6))
 
+        self.btn_eliminar = ttk.Button(acciones, text="Eliminar", style="Danger.TButton")
+        self.btn_eliminar.pack(side="left", padx=(0, 6))
+
     def _abrir_doc_seleccionado(self, campo: str, etiqueta: str):
         id_per = self.seleccionado()
         if id_per is None:
@@ -129,10 +132,11 @@ class PersonalView(ttk.Frame, MensajesMixin):
         self.btn_nuevo.configure(command=ctrl.nuevo)
         self.btn_editar.configure(command=ctrl.editar)
         self.btn_estatus.configure(command=ctrl.alternar_estatus)
+        self.btn_eliminar.configure(command=ctrl.eliminar)
         self.tree.bind("<Double-1>", lambda e: ctrl.editar())
 
     def set_permisos(self, es_admin: bool):
-        for b in (self.btn_nuevo, self.btn_editar, self.btn_estatus, self.mb_docs):
+        for b in (self.btn_nuevo, self.btn_editar, self.btn_estatus, self.mb_docs, self.btn_eliminar):
             b.pack_forget()
             b.pack(side="left", padx=(0, 6))
 
@@ -212,9 +216,9 @@ class PersonalFormView(tk.Toplevel, MensajesMixin):
                                         min_len=min_l, max_len=max_l)
                 )
 
-        ttk.Separator(marco).grid(row=13, column=0, columnspan=4, sticky="ew", pady=8)
+        ttk.Separator(marco).grid(row=13, column=0, columnspan=5, sticky="ew", pady=8)
         ttk.Label(marco, text="Documentos (ruta o URL de la nube, opcional)").grid(
-            row=14, column=0, columnspan=4, sticky="w")
+            row=14, column=0, columnspan=5, sticky="w")
         for i, (clave, texto) in enumerate(DOCUMENTOS, start=15):
             ttk.Label(marco, text=texto).grid(row=i, column=0, sticky="w", pady=3)
             ttk.Entry(marco, textvariable=self._vars[clave], width=46).grid(row=i, column=1, sticky="w", pady=3)
@@ -223,9 +227,13 @@ class PersonalFormView(tk.Toplevel, MensajesMixin):
                     row=i, column=2, padx=(6, 0))
             ttk.Button(marco, text="Abrir", command=lambda c=clave: _abrir_recurso(self._vars[c].get())).grid(
                 row=i, column=3, padx=(4, 0))
+            if not solo_lectura:
+                ttk.Button(marco, text="Quitar", style="Danger.TButton",
+                           command=lambda c=clave: self._quitar_doc(c)).grid(
+                    row=i, column=4, padx=(4, 0))
 
         pie = ttk.Frame(marco)
-        pie.grid(row=23, column=0, columnspan=4, sticky="e", pady=(12, 0))
+        pie.grid(row=23, column=0, columnspan=5, sticky="e", pady=(12, 0))
         self.btn_guardar = ttk.Button(pie, text="Guardar", style="Primary.TButton")
         self.btn_cancelar = ttk.Button(pie, text="Cerrar" if solo_lectura else "Cancelar")
         if not solo_lectura:
@@ -252,6 +260,9 @@ class PersonalFormView(tk.Toplevel, MensajesMixin):
         ruta = filedialog.askopenfilename(parent=self, title="Seleccionar documento")
         if ruta:
             self._vars[clave].set(ruta)
+
+    def _quitar_doc(self, clave: str):
+        self._vars[clave].set("")
 
     def vincular(self, ctrl):
         self.btn_guardar.configure(command=ctrl.guardar)

@@ -198,19 +198,19 @@ class AlumnoFormView(tk.Toplevel, MensajesMixin):
         self.combo_grupo = ttk.Combobox(marco, state="readonly", values=etiquetas_grupo, width=70)
         self.combo_grupo.grid(row=0, column=1, columnspan=3, sticky="w", pady=4)
 
-        # Fila 1: Matrícula y Nombre(s)
+        # Fila 1: Matrícula y Nombre(s) (permite diagonal / y guion -)
         etiqueta(1, 0, "Matrícula *")
-        campo_validado(1, 1, "matricula", "alfanum", obligatorio=True, min_len=4, max_len=30)
+        campo_validado(1, 1, "matricula", "clave", obligatorio=True, min_len=4, max_len=30)
         etiqueta(1, 2, "Nombre(s) *")
         campo_validado(1, 3, "nombre", "letras", obligatorio=True, min_len=2, max_len=150)
 
-        # Fila 3: Primer apellido y Segundo apellido (en orden natural después del nombre)
+        # Fila 3: Primer apellido y Segundo apellido
         etiqueta(3, 0, "Primer apellido *")
         campo_validado(3, 1, "primer_apellido", "letras", obligatorio=True, min_len=2, max_len=150)
         etiqueta(3, 2, "Segundo apellido")
         campo_validado(3, 3, "segundo_apellido", "letras", obligatorio=False, min_len=2, max_len=150)
 
-        # Fila 5: CURP y Género (ambos obligatorios)
+        # Fila 5: CURP y Género
         etiqueta(5, 0, "CURP (18) *")
         campo_validado(5, 1, "curp", "alfanum", obligatorio=True, min_len=18, max_len=18)
         etiqueta(5, 2, "Género *")
@@ -219,7 +219,7 @@ class AlumnoFormView(tk.Toplevel, MensajesMixin):
         self.err_genero = tk.Label(marco, text="", font=fuente(8), bg=PAGE, fg=ROJO)
         self.err_genero.grid(row=6, column=3, sticky="w")
 
-        # Fila 7: Fecha nacimiento y País de nacimiento (obligatorios)
+        # Fila 7: Fecha nacimiento y País de nacimiento
         etiqueta(7, 0, "Fecha nac. * (dd/mm/aaaa)")
         campo_validado(7, 1, "fecha_nacimiento", "fecha", obligatorio=True, es_fecha=True)
         etiqueta(7, 2, "País de nacimiento *")
@@ -227,7 +227,7 @@ class AlumnoFormView(tk.Toplevel, MensajesMixin):
         self.combo_pais_nac.set("MÉXICO")
         self.combo_pais_nac.grid(row=7, column=3, sticky="w", pady=(4, 0))
 
-        # Fila 9: Entidad de nacimiento y País de procedencia (obligatorios)
+        # Fila 9: Entidad de nacimiento y País de procedencia
         etiqueta(9, 0, "Entidad de nacimiento *")
         self.combo_entidad = ttk.Combobox(marco, state="readonly", values=["", *ENTIDADES], width=26)
         self.combo_entidad.grid(row=9, column=1, sticky="w", pady=(4, 0))
@@ -298,14 +298,12 @@ class AlumnoFormView(tk.Toplevel, MensajesMixin):
         if self.combo_grupo.current() < 0:
             raise ValueError("Selecciona un grupo para el alumno.")
 
-        # Validar que nombre y apellidos sean palabras reales (no consonantes sueltas tipo 'ds' o 'cdcd')
         for campo, etiqueta in (("nombre", "nombre(s)"), ("primer_apellido", "primer apellido")):
             if not _VOCALES_RE.search(d[campo]):
                 raise ValueError(f"El {etiqueta} debe ser un nombre real válido.")
         if d["segundo_apellido"] and not _VOCALES_RE.search(d["segundo_apellido"]):
             raise ValueError("El segundo apellido debe ser válido o dejarse vacío si no tiene.")
 
-        # Validar estructura oficial de CURP (18 caracteres)
         if not _CURP_RE.match(d["curp"]):
             raise ValueError("La CURP no tiene una estructura oficial válida (4 letras, 6 dígitos de fecha, H/M, 5 letras y 2 caracteres finales).")
 

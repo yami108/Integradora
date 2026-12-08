@@ -1,5 +1,6 @@
 from controllers.base_controller import BaseController, manejar_errores
-from models.personal_model import Personal, TIPOS_PERSONAL
+from models.personal_model import Personal, TIPOS_PERSONAL, CAMPOS_URL
+from utils.storage_supabase import eliminar_pdf_supabase, subir_pdf_supabase
 from views.personal_view import PersonalFormView
 
 
@@ -13,6 +14,7 @@ class PersonalController(BaseController):
         self._filas: dict[int, dict] = {}
         self._form: PersonalFormView | None = None
         self._editando_id: int | None = None
+        self._urls_previas: dict[str, str | None] = {}
 
     @property
     def ventana_mensajes(self):
@@ -61,6 +63,7 @@ class PersonalController(BaseController):
         self._form = PersonalFormView(self.view.winfo_toplevel(), titulo, TIPOS_PERSONAL, solo_lectura=solo_lectura)
         self._form.vincular(self)
         self._editando_id = fila["id_personal"] if fila else None
+        self._urls_previas = {c: fila.get(c) for c in CAMPOS_URL} if fila else {}
         if fila:
             self._form.cargar(fila)
 
@@ -69,17 +72,33 @@ class PersonalController(BaseController):
             self._form.destroy()
             self._form = None
         self._editando_id = None
+        self._urls_previas = {}
 
     @manejar_errores
     def guardar(self):
         d = self._form.datos()
         persona = Personal(id_personal=self._editando_id, **d)
+        persona.validar()
+
+        urls_a_borrar: list[str] = []
+        for campo in CAMPOS_URL:
+            ruta = getattr(persona, campo)
+            url_anterior = self._urls_previas.get(campo)
+            nueva_url = subir_pdf_supabase(ruta) if ruta else None
+            setattr(persona, campo, nueva_url)
+            if url_anterior and url_anterior != nueva_url:
+                urls_a_borrar.append(url_anterior)
+
         if self._editando_id is None:
             self.personal_model.crear(persona, self.sesion.id_usuario)
             self.view.mostrar_info("Personal", "Persona registrada correctamente.")
         else:
             self.personal_model.actualizar(persona, self.sesion.id_usuario)
             self.view.mostrar_info("Personal", "Datos actualizados.")
+
+        for url_vieja in urls_a_borrar:
+            eliminar_pdf_supabase(url_vieja)
+
         self.cerrar_formulario()
         self.buscar()
 
@@ -98,4 +117,20 @@ class PersonalController(BaseController):
         if not self.view.confirmar("Confirmar", f"¿{'Activar' if activar else 'Desactivar'} a {nombre}?{aviso}"):
             return
         self.personal_model.cambiar_estatus(fila["id_personal"], activar, self.sesion.id_usuario)
+        self.buscar()
+
+    # ---------- eliminación ----------
+    @manejar_errores
+    def eliminar(self):
+        fila = self._seleccion()
+        nombre = f"{fila['nombre']} {fila['primer_apellido']}"
+        if not self.view.confirmar(
+            "Eliminar personal",
+            f"¿Eliminar permanentemente a {nombre}?\n\nEsta acción no se puede deshacer.",
+        ):
+            return
+        self.personal_model.eliminar(fila["id_personal"], self.sesion.id_usuario)
+        for campo in CAMPOS_URL:
+            eliminar_pdf_supabase(fila.get(campo))
+        self.view.mostrar_info("Personal", f"{nombre} fue eliminado correctamente.")
         self.buscar()

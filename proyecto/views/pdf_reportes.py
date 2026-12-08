@@ -1,5 +1,6 @@
-"""Exportación de reportes a PDF con reportlab: estilo minimalista limpio."""
+"""Exportación de reportes a PDF con reportlab: diseño limpio y minimalista con tabla única."""
 import os
+import sys
 from datetime import datetime
 from xml.sax.saxutils import escape
 
@@ -8,13 +9,12 @@ from reportlab.lib.pagesizes import landscape, letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
 from reportlab.pdfgen import canvas
-from reportlab.platypus import CondPageBreak, Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 NEGRO = colors.HexColor("#111827")
 GRIS_OSCURO = colors.HexColor("#374151")
 GRIS_MEDIO = colors.HexColor("#6B7280")
 GRIS_LINEA = colors.HexColor("#D1D5DB")
-GRIS_SUAVE = colors.HexColor("#F9FAFB")
 MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
 
 
@@ -27,7 +27,7 @@ def _e(texto) -> str:
 
 
 def _ruta_logo() -> str | None:
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    base_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     for carpeta in ("assets", ""):
         for nombre in ("logo-ipr.jpg", "logo-ipr.jpeg", "logo-ipr.png"):
             ruta = os.path.join(base_dir, carpeta, nombre) if carpeta else os.path.join(base_dir, nombre)
@@ -39,7 +39,7 @@ def _ruta_logo() -> str | None:
 class _LienzoNumerado(canvas.Canvas):
     """Pie de página minimalista con numeración."""
     texto_pie = ""
-    margen_pie = 1.8 * cm
+    margen_pie = 1.5 * cm
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -76,22 +76,15 @@ class GeneradorPDF:
             "titulo": ParagraphStyle("titulo", parent=base, fontName="Helvetica-Bold", fontSize=14,
                                      leading=17, textColor=NEGRO),
             "meta": ParagraphStyle("meta", parent=base, fontSize=8, textColor=GRIS_MEDIO),
-            "h2": ParagraphStyle("h2", parent=base, fontName="Helvetica-Bold", fontSize=9.5, leading=13,
-                                 textColor=NEGRO, spaceBefore=14, spaceAfter=4),
-            "celda": ParagraphStyle("celda", parent=base, fontSize=7.8, leading=10, textColor=GRIS_OSCURO),
-            "celda_b": ParagraphStyle("celda_b", parent=base, fontName="Helvetica-Bold", fontSize=7.8,
-                                      leading=10, textColor=NEGRO),
-            "celda_g": ParagraphStyle("celda_g", parent=base, fontSize=7.5, leading=9.5, textColor=GRIS_MEDIO),
+            "celda": ParagraphStyle("celda", parent=base, fontSize=7.5, leading=9.5, textColor=GRIS_OSCURO),
+            "celda_b": ParagraphStyle("celda_b", parent=base, fontName="Helvetica-Bold", fontSize=7.5,
+                                      leading=9.5, textColor=NEGRO),
+            "celda_g": ParagraphStyle("celda_g", parent=base, fontSize=7.3, leading=9.3, textColor=GRIS_MEDIO),
             "nota": ParagraphStyle("nota", parent=base, fontName="Helvetica-Oblique", fontSize=7.8, textColor=GRIS_MEDIO),
         }
 
-    # ---------- bloques minimalistas ----------
     def _encabezado(self, titulo: str, generado_por: str, filtros: list[tuple[str, str]], ancho: float) -> list:
-        filtros_visibles = [
-            f"<b>{_e(k)}:</b> {_e(v)}"
-            for k, v in filtros
-            if not k.lower().startswith("criterio")
-        ]
+        filtros_visibles = [f"<b>{_e(k)}:</b> {_e(v)}" for k, v in filtros]
         izq = [
             Paragraph(self.INSTITUCION, self.st["inst"]),
             Paragraph(_e(titulo), self.st["titulo"]),
@@ -130,7 +123,6 @@ class GeneradorPDF:
         return [t, Spacer(1, 8)]
 
     def _resumen_linea(self, items: list[tuple[str, str]], ancho: float) -> Table:
-        """Resumen horizontal limpio sin cajas ni bordes cargados."""
         n = len(items)
         fila_etq = [Paragraph(_e(k.upper()), ParagraphStyle("re", parent=self.st["meta"], fontSize=7)) for k, _ in items]
         fila_val = [Paragraph(f"<b>{_e(v)}</b>", ParagraphStyle("rv", parent=self.st["titulo"], fontSize=11.5))
@@ -148,20 +140,19 @@ class GeneradorPDF:
         return t
 
     def _tabla(self, encabezados, filas, anchos, numericas=(), extra=(), fila_total=False) -> Table:
-        """Tabla abierta minimalista: sin rejilla interior para evitar ruido visual."""
         t = Table([encabezados, *filas], colWidths=anchos, repeatRows=1, hAlign="LEFT")
         estilo = [
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("FONTSIZE", (0, 0), (-1, 0), 7.8),
+            ("FONTSIZE", (0, 0), (-1, 0), 7.5),
             ("TEXTCOLOR", (0, 0), (-1, 0), NEGRO),
             ("LINEABOVE", (0, 0), (-1, 0), 0.8, NEGRO),
             ("LINEBELOW", (0, 0), (-1, 0), 0.6, NEGRO),
             ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
-            ("FONTSIZE", (0, 1), (-1, -1), 7.8),
+            ("FONTSIZE", (0, 1), (-1, -1), 7.5),
             ("TEXTCOLOR", (0, 1), (-1, -1), GRIS_OSCURO),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("LEFTPADDING", (0, 0), (-1, -1), 4),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ("LEFTPADDING", (0, 0), (-1, -1), 3),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 3),
             ("TOPPADDING", (0, 0), (-1, -1), 4),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
         ]
@@ -187,68 +178,7 @@ class GeneradorPDF:
         return Lienzo
 
     # =====================================================================
-    # ADEUDOS
-    # =====================================================================
-    def adeudos(self, ruta: str, alumnos: list[dict], grupos: list[dict], totales: dict,
-                filtros: list[tuple[str, str]], generado_por: str) -> None:
-        margen, ancho = 1.8 * cm, 17.9 * cm
-        doc = SimpleDocTemplate(ruta, pagesize=letter, leftMargin=margen, rightMargin=margen, topMargin=1.6 * cm,
-                                bottomMargin=1.9 * cm, title="Reporte de adeudos de mensualidades",
-                                author=self.INSTITUCION)
-        s = self.st
-        story = self._encabezado("Reporte de adeudos de mensualidades", generado_por, filtros, ancho)
-        story += [
-            self._resumen_linea([
-                ("Alumnos con adeudo", str(totales["alumnos"])),
-                ("Meses vencidos", str(totales["meses"])),
-                ("Importe base", _m(totales["base"])),
-                ("Recargos", _m(totales["recargo"])),
-                ("Total por cobrar", _m(totales["total"])),
-            ], ancho),
-        ]
-        if not alumnos:
-            story += [Spacer(1, 12), Paragraph("No hay mensualidades vencidas sin pagar con los parámetros indicados.",
-                                               s["nota"])]
-            doc.build(story, canvasmaker=self._lienzo(f"{self.INSTITUCION}  ·  Reporte de adeudos", margen))
-            return
-
-        # --- resumen por grupo ---
-        filas = [[f"{g['grupo'].upper()} · {g['turno'].upper()}", str(g["alumnos"]), str(g["meses"]), _m(g["base"]),
-                  _m(g["recargo"]), _m(g["total"])] for g in grupos]
-        filas.append(["TOTAL", str(totales["alumnos"]), str(totales["meses"]), _m(totales["base"]),
-                      _m(totales["recargo"]), _m(totales["total"])])
-        story += [
-            Paragraph("Resumen por grupo", s["h2"]),
-            self._tabla(["Grupo", "Alumnos", "Meses", "Base", "Recargo", "Total"], filas,
-                        [5.0 * cm, 2.0 * cm, 2.0 * cm, 2.9 * cm, 2.9 * cm, 3.1 * cm],
-                        numericas=(1, 2, 3, 4, 5), fila_total=True),
-        ]
-
-        # --- detalle por alumno ---
-        filas, extra = [], []
-        for a in alumnos:
-            idx = len(filas) + 1
-            extra += [
-                ("BACKGROUND", (0, idx), (-1, idx), GRIS_SUAVE),
-                ("FONTNAME", (0, idx), (-1, idx), "Helvetica-Bold"),
-                ("TEXTCOLOR", (0, idx), (-1, idx), NEGRO),
-            ]
-            filas.append([a["matricula"].upper(), Paragraph(_e(a["alumno"].upper()), s["celda_b"]),
-                          a["grupo"].upper(), _m(a["base"]), "", _m(a["recargo"]), _m(a["total"])])
-            for m in a["meses"]:
-                filas.append(["", f"    {MESES[m.mes - 1]} {m.ano}", "", _m(m.base), f"{m.dias_mora} d",
-                              _m(m.recargo), _m(m.total)])
-        filas.append(["", "TOTAL GENERAL", "", _m(totales["base"]), "", _m(totales["recargo"]), _m(totales["total"])])
-        story += [
-            Paragraph("Detalle por alumno", s["h2"]),
-            self._tabla(["Matrícula", "Alumno / Periodo", "Grupo", "Base", "Atraso", "Recargo", "Total"], filas,
-                        [2.3 * cm, 5.0 * cm, 1.9 * cm, 2.4 * cm, 1.5 * cm, 2.4 * cm, 2.4 * cm],
-                        numericas=(3, 4, 5, 6), extra=extra, fila_total=True),
-        ]
-        doc.build(story, canvasmaker=self._lienzo(f"{self.INSTITUCION}  ·  Reporte de adeudos", margen))
-
-    # =====================================================================
-    # CORTE DE CAJA
+    # CORTE DE CAJA (TABLA ÚNICA)
     # =====================================================================
     def corte_caja(self, ruta: str, res: dict, filtros: list[tuple[str, str]], generado_por: str) -> None:
         margen, ancho = 1.5 * cm, 24.9 * cm
@@ -265,73 +195,35 @@ class GeneradorPDF:
                 (f"Cancelaciones ({can['cantidad']})", _m(can["total"])),
                 ("Neto en caja", _m(res["neto"])),
             ], ancho),
+            Spacer(1, 10),
         ]
         if not res["detalle"]:
-            story += [Spacer(1, 12), Paragraph("No hay movimientos en el periodo indicado.", s["nota"])]
+            story += [Spacer(1, 8), Paragraph("No hay movimientos en el periodo indicado.", s["nota"])]
             doc.build(story, canvasmaker=self._lienzo(f"{self.INSTITUCION}  ·  Corte de caja", margen))
             return
 
-        # --- Dos tablas compactas lado a lado para ahorrar espacio y evitar repetición ---
-        gap = 0.8 * cm
-        w_mitad = (ancho - gap) / 2
-
-        filas_u = [[u["usuario"], str(u["pagos"]), _m(u["cancelado"]), _m(u["neto"])] for u in res["por_usuario"]]
-        filas_u.append(["TOTAL", str(ing["pagos"]), _m(can["total"]), _m(res["neto"])])
-        t_u = self._tabla(
-            ["Cajero", "Pagos", "Cancelado", "Neto"],
-            filas_u,
-            [w_mitad * 0.40, w_mitad * 0.16, w_mitad * 0.22, w_mitad * 0.22],
-            numericas=(1, 2, 3),
-            fila_total=True,
-        )
-
-        filas_c = [[c["concepto"].upper(), str(c["pagos"]), _m(c["cancelado"]), _m(c["neto"])]
-                   for c in res["por_concepto"]]
-        filas_c.append(["TOTAL", str(ing["pagos"]), _m(can["total"]), _m(res["neto"])])
-        t_c = self._tabla(
-            ["Concepto", "Pagos", "Cancelado", "Neto"],
-            filas_c,
-            [w_mitad * 0.44, w_mitad * 0.14, w_mitad * 0.21, w_mitad * 0.21],
-            numericas=(1, 2, 3),
-            fila_total=True,
-        )
-
-        bloque_resumen = Table(
-            [
-                [Paragraph("Por cajero", s["h2"]), "", Paragraph("Por concepto", s["h2"])],
-                [t_u, "", t_c],
-            ],
-            colWidths=[w_mitad, gap, w_mitad],
-            hAlign="LEFT",
-        )
-        bloque_resumen.setStyle(TableStyle([
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("LEFTPADDING", (0, 0), (-1, -1), 0),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-            ("TOPPADDING", (0, 0), (-1, -1), 0),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-        ]))
-        story.append(bloque_resumen)
-
-        # --- Detalle de movimientos ---
         filas, extra = [], []
         for p in res["detalle"]:
             gris = p["movimiento"] != "COBRO"
             est = s["celda_g"] if gris else s["celda"]
             est_b = s["celda_g"] if gris else s["celda_b"]
-            periodo = f"{MESES[p['mes_pagado'] - 1]} {p['ano_pagado']}" if p["mes_pagado"] else "—"
-            mov = f"<b>{_e(p['movimiento'])}</b>"
+            periodo = f"{p['mes_pagado']:02d}/{p['ano_pagado']}" if p["mes_pagado"] else "—"
+
+            cancelacion_txt = "—"
             if p["estatus_pago"] == "CANCELADO":
                 cuando = (f"{p['fecha_cancelacion']:%d/%m/%Y %H:%M}" if p.get("fecha_cancelacion")
-                          else "fecha no registrada")
-                mov += f"<br/>Canceló: {_e(p.get('cancelo') or '—')} · {cuando}"
+                          else "sin fecha")
+                cancelacion_txt = f"{cuando} · {_e(p.get('cancelo') or '—')}"
                 if p.get("motivo_cancelacion"):
-                    mov += f"<br/>Motivo: {_e(p['motivo_cancelacion'])}"
+                    cancelacion_txt += f"<br/>Motivo: {_e(p['motivo_cancelacion'])}"
+
             if gris:
                 extra.append(("TEXTCOLOR", (0, len(filas) + 1), (-1, len(filas) + 1), GRIS_MEDIO))
+
             folio_txt = str(p.get("folio") or "—").upper()
-            alumno_txt = f"{p['matricula']} · {p['alumno']}".upper()
+            alumno_txt = f"{p['matricula']} {p['alumno']}".upper()
             concepto_txt = str(p["nombre_concepto"] or "").upper()
+
             filas.append([
                 Paragraph(_e(folio_txt), est_b),
                 f"{p['fecha_pago']:%d/%m/%Y %H:%M}",
@@ -342,21 +234,33 @@ class GeneradorPDF:
                 _m(p["monto_recargo"]),
                 _m(p["monto_total"]),
                 Paragraph(_e(p["username"]), est),
-                Paragraph(mov, est),
+                Paragraph(f"<b>{_e(p['movimiento'])}</b>", est_b),
+                Paragraph(cancelacion_txt, est),
             ])
+
+        filas.append([
+            "", "", "", "", "TOTAL",
+            _m(ing["base"]),
+            _m(ing["recargo"]),
+            _m(res["neto"]),
+            "", "", "",
+        ])
+
         story += [
-            CondPageBreak(5 * cm),
-            Paragraph("Detalle de movimientos", s["h2"]),
             self._tabla(
-                ["Folio", "Fecha y hora", "Alumno", "Concepto", "Periodo", "Base", "Recargo", "Total", "Cajero", "Estado"],
+                ["Folio", "Fecha de pago", "Alumno que pagó", "Concepto", "Periodo",
+                 "Base", "Recargo", "Total", "Recibió", "Movimiento", "Cancelación (fecha · usuario)"],
                 filas,
-                [1.5 * cm, 2.5 * cm, 4.9 * cm, 2.8 * cm, 1.5 * cm, 1.8 * cm, 1.6 * cm, 2.0 * cm, 2.0 * cm, 4.3 * cm],
+                [1.4 * cm, 2.3 * cm, 4.3 * cm, 2.6 * cm, 1.4 * cm,
+                 1.7 * cm, 1.6 * cm, 1.8 * cm, 1.7 * cm, 2.1 * cm, 4.0 * cm],
                 numericas=(5, 6, 7),
                 extra=extra,
+                fila_total=True,
             ),
             Spacer(1, 6),
             Paragraph("Nota: Los cobros y cancelaciones se registran en la fecha en que ocurrieron.", s["nota"]),
         ]
+
         firmas = Table([
             ["____________________________________", "____________________________________"],
             [f"Elaboró: {generado_por}", "Revisó / Autorizó"],

@@ -45,7 +45,7 @@ def _parsear_rango_horas(fecha_str: str, inicio_str: str, fin_str: str) -> tuple
 
 
 class SolicitudExtraDialog(tk.Toplevel, MensajesMixin):
-    """Ventana modal cuando Administrativo intenta acceder fuera del horario de 08:00 a 14:00."""
+    """Ventana modal cuando Administrativo intenta acceder fuera del horario de 07:00 a 15:00."""
 
     def __init__(self, parent, nombre_usuario: str, ahora_servidor: datetime, aviso_previo: str = ""):
         super().__init__(parent)
@@ -65,7 +65,7 @@ class SolicitudExtraDialog(tk.Toplevel, MensajesMixin):
             marco,
             text=(
                 f"Hola, {nombre_usuario}.\n"
-                f"El horario habitual de operación es de 08:00 a 14:00 hrs.\n"
+                f"El horario habitual de operación es de 07:00 a 15:00 hrs.\n"
                 f"Hora actual: {ahora_servidor.strftime('%d/%m/%Y %H:%M')} hrs.{aviso_previo}"
             ),
             font=fuente(9), bg=WHITE, fg=MUTED, justify="left", wraplength=420,
@@ -256,8 +256,17 @@ class SolicitudesView(ttk.Frame, MensajesMixin):
         self.btn_refrescar = ttk.Button(barra, text="Actualizar")
         self.btn_refrescar.pack(side="right")
 
+        cont_tree = tk.Frame(self.card_tabla, bg=WHITE)
+        cont_tree.pack(fill="both", expand=True)
+        cont_tree.rowconfigure(0, weight=1)
+        cont_tree.columnconfigure(0, weight=1)
+
         cols = ("id", "solicitante", "fecha_sol", "horario", "motivo", "estatus", "autorizo")
-        self.tree = ttk.Treeview(self.card_tabla, columns=cols, show="headings", selectmode="browse")
+        self.tree = ttk.Treeview(cont_tree, columns=cols, show="headings", selectmode="browse")
+        scroll_y = ttk.Scrollbar(cont_tree, orient="vertical", command=self.tree.yview)
+        scroll_x = ttk.Scrollbar(cont_tree, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(yscrollcommand=scroll_y.set, xscrollcommand=scroll_x.set)
+
         for c, t, w, st in zip(
             cols,
             ("Folio", "Solicitante", "Enviada", "Horario solicitado / autorizado", "Motivo", "Estatus", "Resolvió"),
@@ -265,13 +274,16 @@ class SolicitudesView(ttk.Frame, MensajesMixin):
             (False, False, False, False, True, False, False),
         ):
             self.tree.heading(c, text=t)
-            self.tree.column(c, width=w, stretch=st)
+            self.tree.column(c, width=w, minwidth=w, stretch=st)
 
         aplicar_cebra(self.tree)
         self.tree.tag_configure("PENDIENTE", foreground="#B45309")
         self.tree.tag_configure("APROBADA", foreground=VERDE)
         self.tree.tag_configure("RECHAZADA", foreground=ROJO)
-        self.tree.pack(fill="both", expand=True)
+
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        scroll_y.grid(row=0, column=1, sticky="ns")
+        scroll_x.grid(row=1, column=0, sticky="ew")
 
         self.pie_admin = tk.Frame(self.card_tabla, bg=WHITE)
         self.btn_aprobar = ttk.Button(self.pie_admin, text="Aprobar / Asignar horario", style="Primary.TButton")

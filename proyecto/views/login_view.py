@@ -51,7 +51,7 @@ class LoginView(ttk.Frame, MensajesMixin):
         self.btn_ingresar.place(x=35, y=y_usr + 226)
 
         c.create_text(220, self.ALTO - 28,
-                      text="Horario habitual: 08:00 a 14:00 hrs.\nFuera de horario requiere autorización del Administrador.",
+                      text="Horario habitual: 07:00 a 15:00 hrs.\nFuera de horario requiere autorización del Administrador.",
                       fill="#64748B", font=fuente(8), justify="center")
         self.entry_usuario.focus_set()
 

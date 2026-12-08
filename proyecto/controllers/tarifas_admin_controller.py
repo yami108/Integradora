@@ -50,13 +50,16 @@ class TarifasAdminController(BaseController):
     @manejar_errores
     def actualizar_mora(self):
         self.sesion.requiere_admin("modificar los parámetros de recargo por mora")
-        monto_recargo, dia_limite = self.view.datos_mora()
+        monto_mensualidad, monto_inscripcion, dia_limite = self.view.datos_mora()
         cfg = self.pago_model._config
         id_admin = self.sesion.id_usuario
-        cfg.actualizar(cfg.RECARGO_DIARIO, str(monto_recargo), id_admin)
+        cfg.actualizar(cfg.RECARGO_DIARIO, str(monto_mensualidad), id_admin)
+        cfg.actualizar(cfg.RECARGO_INSCRIPCION, str(monto_inscripcion), id_admin)
         cfg.actualizar(cfg.DIA_LIMITE, str(dia_limite), id_admin)
         self.view.mostrar_info(
-            "Recargo actualizado",
-            f"Se aplicará un recargo de ${monto_recargo:,.2f} después del día {dia_limite} de cada mes.",
+            "Recargos actualizados",
+            f"Después del día {dia_limite} de cada mes se aplicará:\n"
+            f"• Mensualidad: ${monto_mensualidad:,.2f}\n"
+            f"• Inscripción: ${monto_inscripcion:,.2f}",
         )
         self.refrescar()

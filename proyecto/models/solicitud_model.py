@@ -1,8 +1,8 @@
 from datetime import datetime, time
 from models.conexion import BaseModel
 
-HORA_INICIO_NORMAL = time(8, 0)
-HORA_FIN_NORMAL = time(14, 0)
+HORA_INICIO_NORMAL = time(7, 0)
+HORA_FIN_NORMAL = time(15, 0)
 
 
 class SolicitudModel(BaseModel):
@@ -14,8 +14,8 @@ class SolicitudModel(BaseModel):
     def evaluar_acceso_horario(self, id_usuario: int, es_admin: bool) -> dict:
         """
         Evalúa si el usuario puede operar en este momento según el reloj del servidor:
-        - ADMINISTRADOR: siempre permitido (aunque fuera de 8-14 se marca aviso informativo).
-        - SECRETARIA: permitido de 08:00 a 14:00, o si tiene una solicitud APROBADA vigente.
+        - ADMINISTRADOR: siempre permitido.
+        - ADMINISTRATIVO: permitido de 07:00 a 15:00, o si tiene una solicitud APROBADA vigente.
         """
         ahora = self.hora_servidor()
         en_horario_normal = HORA_INICIO_NORMAL <= ahora.time() < HORA_FIN_NORMAL
@@ -49,7 +49,7 @@ class SolicitudModel(BaseModel):
             "ahora": ahora,
             "pendiente": pendiente,
             "motivo_bloqueo": (
-                f"El horario habitual de operación es de 08:00 a 14:00 hrs.\n"
+                f"El horario habitual de operación es de 07:00 a 15:00 hrs.\n"
                 f"Hora oficial del servidor: {ahora.strftime('%d/%m/%Y %H:%M')} hrs."
             ),
         }
@@ -62,8 +62,6 @@ class SolicitudModel(BaseModel):
         if fin_solicitado <= inicio_solicitado:
             raise ValueError("La hora de fin debe ser posterior a la hora de inicio.")
 
-        # Guardamos el horario deseado en fecha_inicio_autorizada / fecha_fin_autorizada como propuesta
-        # mientras estatus está en 'PENDIENTE', para que el Administrador pueda aprobarlo tal cual o ajustarlo.
         fila = self._fetch_one(
             "INSERT INTO ipr.solicitudes_acceso "
             "(id_usuario, fecha_solicitud, motivo, estatus, fecha_inicio_autorizada, fecha_fin_autorizada) "

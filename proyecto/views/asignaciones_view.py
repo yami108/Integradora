@@ -8,6 +8,28 @@ from views.theme import aplicar_cebra, centrar_ventana, encabezado_modulo
 TODOS = "(Todos)"
 
 
+def _crear_tabla_scroll(parent, columnas, configuraciones):
+    """Crea un contenedor con Treeview y barras de desplazamiento vertical y horizontal."""
+    cont = ttk.Frame(parent)
+    cont.rowconfigure(0, weight=1)
+    cont.columnconfigure(0, weight=1)
+
+    tree = ttk.Treeview(cont, columns=columnas, show="headings", selectmode="browse")
+    sy = ttk.Scrollbar(cont, orient="vertical", command=tree.yview)
+    sx = ttk.Scrollbar(cont, orient="horizontal", command=tree.xview)
+    tree.configure(yscrollcommand=sy.set, xscrollcommand=sx.set)
+
+    for c, titulo, ancho, anchor in configuraciones:
+        tree.heading(c, text=titulo)
+        tree.column(c, width=ancho, minwidth=ancho, anchor=anchor)
+
+    aplicar_cebra(tree)
+    tree.grid(row=0, column=0, sticky="nsew")
+    sy.grid(row=0, column=1, sticky="ns")
+    sx.grid(row=1, column=0, sticky="ew")
+    return cont, tree
+
+
 class AsignacionesView(ttk.Frame, MensajesMixin):
     def __init__(self, parent):
         super().__init__(parent, padding=6)
@@ -34,14 +56,16 @@ class AsignacionesView(ttk.Frame, MensajesMixin):
         self.combo_docente.pack(side="left", padx=4)
 
         cols = ("materia", "grupo", "turno", "ciclo", "docente")
-        self.tree_asig = ttk.Treeview(tab, columns=cols, show="headings", selectmode="browse")
-        for c, t, w in zip(cols, ("Materia", "Grupo", "Turno", "Ciclo escolar", "Docente"),
-                           (250, 70, 95, 235, 260)):
-            self.tree_asig.heading(c, text=t)
-            self.tree_asig.column(c, width=w, anchor="w")
-        aplicar_cebra(self.tree_asig)
+        cfg = [
+            ("materia", "Materia", 250, "w"),
+            ("grupo", "Grupo", 70, "w"),
+            ("turno", "Turno", 95, "w"),
+            ("ciclo", "Ciclo escolar", 235, "w"),
+            ("docente", "Docente", 260, "w"),
+        ]
+        cont_asig, self.tree_asig = _crear_tabla_scroll(tab, cols, cfg)
         self.tree_asig.tag_configure("inactivo", foreground="#DC2626")
-        self.tree_asig.pack(fill="both", expand=True)
+        cont_asig.pack(fill="both", expand=True)
 
         pie = ttk.Frame(tab)
         pie.pack(fill="x", pady=(8, 0))
@@ -57,13 +81,12 @@ class AsignacionesView(ttk.Frame, MensajesMixin):
         tab = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(tab, text="Catálogo de materias")
         cols = ("materia", "grupos")
-        self.tree_mat = ttk.Treeview(tab, columns=cols, show="headings", selectmode="browse")
-        self.tree_mat.heading("materia", text="Materia")
-        self.tree_mat.heading("grupos", text="Grupos donde se imparte")
-        self.tree_mat.column("materia", width=520, anchor="w")
-        self.tree_mat.column("grupos", width=170, anchor="center")
-        aplicar_cebra(self.tree_mat)
-        self.tree_mat.pack(fill="both", expand=True)
+        cfg = [
+            ("materia", "Materia", 520, "w"),
+            ("grupos", "Grupos donde se imparte", 170, "center"),
+        ]
+        cont_mat, self.tree_mat = _crear_tabla_scroll(tab, cols, cfg)
+        cont_mat.pack(fill="both", expand=True)
 
         acciones = ttk.Frame(tab)
         acciones.pack(fill="x", pady=(8, 0))

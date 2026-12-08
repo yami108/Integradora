@@ -19,23 +19,26 @@ class GruposView(ttk.Frame, MensajesMixin):
 
         cuerpo = tk.Frame(self, bg=PAGE)
         cuerpo.pack(fill="both", expand=True)
-        cuerpo.columnconfigure(0, weight=5)
-        cuerpo.columnconfigure(1, weight=4)
+        cuerpo.columnconfigure(0, weight=58, uniform="grupos_cols")
+        cuerpo.columnconfigure(1, weight=42, uniform="grupos_cols")
         cuerpo.rowconfigure(0, weight=1)
 
         # Tabla izquierda
-        card_izq = tarjeta(cuerpo, padx=12, pady=12)
-        card_izq.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
+        card_izq = tarjeta(cuerpo, padx=10, pady=12)
+        card_izq.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
 
         tabla_wrap = tk.Frame(card_izq, bg=WHITE)
         tabla_wrap.pack(fill="both", expand=True)
 
         cols = ("grado", "turno", "modalidad", "ciclo", "carrera", "alumnos")
         self.tree = ttk.Treeview(tabla_wrap, columns=cols, show="headings", selectmode="browse")
-        for c, t, w in zip(cols, ("Grupo", "Turno", "Modalidad", "Ciclo", "Carrera", "Activos"),
-                           (75, 95, 110, 195, 95, 65)):
+        for c, t, w in zip(
+            cols,
+            ("Grupo", "Turno", "Modalidad", "Ciclo", "Carrera", "Activos"),
+            (58, 78, 92, 165, 78, 56),
+        ):
             self.tree.heading(c, text=t)
-            self.tree.column(c, width=w, minwidth=w, stretch=False,
+            self.tree.column(c, width=w, minwidth=35, stretch=True,
                              anchor="center" if c == "alumnos" else "w")
         aplicar_cebra(self.tree)
 
@@ -57,7 +60,7 @@ class GruposView(ttk.Frame, MensajesMixin):
             self.btn_eliminar.pack(side="left")
 
         # Formulario derecha
-        card_der = tarjeta(cuerpo, padx=14, pady=12)
+        card_der = tarjeta(cuerpo, padx=10, pady=12)
         card_der.grid(row=0, column=1, sticky="nsew")
 
         self.lbl_modo = tk.Label(card_der, text="Nuevo grupo" if not self.sesion.es_admin else "Detalle del grupo",
@@ -66,15 +69,16 @@ class GruposView(ttk.Frame, MensajesMixin):
 
         form = tk.Frame(card_der, bg=WHITE)
         form.pack(fill="both", expand=True)
-        form.columnconfigure((0, 1), weight=1)
+        form.columnconfigure(0, weight=1, uniform="form_cols")
+        form.columnconfigure(1, weight=1, uniform="form_cols")
 
         tk.Label(form, text="Modalidad *", font=fuente(8, "bold"), bg=WHITE).grid(row=0, column=0, sticky="w")
-        tk.Label(form, text="Turno *", font=fuente(8, "bold"), bg=WHITE).grid(row=0, column=1, sticky="w", padx=(8, 0))
+        tk.Label(form, text="Turno *", font=fuente(8, "bold"), bg=WHITE).grid(row=0, column=1, sticky="w", padx=(6, 0))
 
-        self.combo_modalidad = ttk.Combobox(form, state="readonly", values=list(MODALIDADES), width=16)
+        self.combo_modalidad = ttk.Combobox(form, state="readonly", values=list(MODALIDADES), width=10)
         self.combo_modalidad.grid(row=1, column=0, sticky="ew", pady=(2, 8))
-        self.combo_turno = ttk.Combobox(form, state="readonly", values=list(TURNOS), width=16)
-        self.combo_turno.grid(row=1, column=1, sticky="ew", padx=(8, 0), pady=(2, 8))
+        self.combo_turno = ttk.Combobox(form, state="readonly", values=list(TURNOS), width=10)
+        self.combo_turno.grid(row=1, column=1, sticky="ew", padx=(6, 0), pady=(2, 8))
 
         self._v = {k: tk.StringVar() for k in ("grado_grupo", "ciclo_escolar", "anio_escolar", "nivel_educativo",
                                                "clave_institucion", "clave_carrera", "cct",
@@ -94,9 +98,9 @@ class GruposView(ttk.Frame, MensajesMixin):
         for i, (clave, texto, tipo, oblig, maxl, es_f) in enumerate(campos):
             r = 2 + (i // 2) * 3
             c = i % 2
-            pad = (8, 0) if c == 1 else (0, 0)
+            pad = (6, 0) if c == 1 else (0, 0)
             tk.Label(form, text=texto, font=fuente(8, "bold"), bg=WHITE).grid(row=r, column=c, sticky="w", padx=pad)
-            ent = ttk.Entry(form, textvariable=self._v[clave], width=18)
+            ent = ttk.Entry(form, textvariable=self._v[clave], width=10)
             ent.grid(row=r + 1, column=c, sticky="ew", padx=pad, pady=(2, 0))
             err = tk.Label(form, text="", font=fuente(7), bg=WHITE, fg=ROJO)
             err.grid(row=r + 2, column=c, sticky="w", padx=pad)

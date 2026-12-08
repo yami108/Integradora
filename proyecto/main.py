@@ -1,5 +1,10 @@
 import tkinter as tk
 from tkinter import messagebox
+import os
+import sys
+
+if getattr(sys, "frozen", False):
+    os.chdir(sys._MEIPASS)
 
 from controllers.alumno_controller import AlumnoController
 from controllers.asignacion_controller import AsignacionController
@@ -13,7 +18,7 @@ from controllers.tarifas_admin_controller import TarifasAdminController
 from controllers.usuario_controller import UsuarioController
 from models.alumno_model import AlumnoModel
 from models.asignacion_model import AsignacionModel
-from models.conexion import Conexion, ErrorBaseDatos
+from models.conexion import Conexion, ErrorBaseDatos, ErrorConexionRed
 from models.configuracion_model import ConfiguracionModel
 from models.grupo_model import GrupoModel
 from models.materia_model import MateriaModel
@@ -111,7 +116,7 @@ class App(tk.Tk):
                 if not estado["permitido"]:
                     messagebox.showwarning(
                         "Horario concluido",
-                        "Tu horario de operación (08:00 a 14:00 hrs.) ha concluido.\n"
+                        "Tu horario de operación (07:00 a 15:00 hrs.) ha concluido.\n"
                         "Puedes enviar una solicitud de acceso extra al Administrador."
                     )
                     clave = "solicitudes"
@@ -186,13 +191,30 @@ class App(tk.Tk):
         self._controlador.iniciar()
 
 
+def _iniciar_aplicacion():
+    while True:
+        try:
+            app = App()
+            app.mainloop()
+            break
+        except ErrorConexionRed as e:
+            reintentar = messagebox.askretrycancel("Sin conexión a internet", str(e))
+            if not reintentar:
+                break
+        except ErrorBaseDatos as e:
+            messagebox.showerror(
+                "Error de conexión",
+                f"No fue posible conectar con el servidor.\nVerifica tu conexión a internet e intenta de nuevo.\n\nDetalle: {e}",
+            )
+            break
+        except Exception as e:
+            messagebox.showerror("Error inesperado", f"Ocurrió un problema al iniciar el sistema:\n{e}")
+            break
+
+
 if __name__ == "__main__":
     try:
-        App().mainloop()
-    except ErrorBaseDatos as e:
-        messagebox.showerror("Base de datos", f"No se pudo conectar:\n{e}")
-    except Exception as e:
-        messagebox.showerror("Error al iniciar", str(e))
+        _iniciar_aplicacion()
     finally:
         if Conexion._instancia is not None:
             Conexion.instancia().cerrar()

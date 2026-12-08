@@ -22,6 +22,7 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
         self.var_monto_edit = tk.StringVar()
 
         self.var_recargo_mora = tk.StringVar(value="250.00")
+        self.var_recargo_inscripcion = tk.StringVar(value="500.00")
         self.var_dia_limite = tk.StringVar(value="5")
         self._validadores: list[callable] = []
 
@@ -118,21 +119,23 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
         self.btn_agregar_concepto = ttk.Button(card_nuevo, text="Agregar concepto", style="Primary.TButton")
         self.btn_agregar_concepto.pack(fill="x")
 
-        # 3. Configuración de recargo por mora
+        # 3. Configuración de recargo por mora (Mensualidad + Inscripción)
         card_mora = tarjeta(col_der, padx=14, pady=10)
         card_mora.pack(fill="x")
         tk.Label(card_mora, text="Configuración de recargo por mora", font=fuente(10, "bold"),
                  bg=WHITE, fg=NAVY).pack(anchor="w", pady=(0, 2))
-        tk.Label(card_mora, text="Aplica automáticamente en inscripción y mensualidad al pasar el día límite.",
+        tk.Label(card_mora, text="Aplica automáticamente al pasar el día límite de cada mes.",
                  font=fuente(8), bg=WHITE, fg=MUTED).pack(anchor="w", pady=(0, 4))
 
         fila_mora = tk.Frame(card_mora, bg=WHITE)
         fila_mora.pack(fill="x")
         fila_mora.columnconfigure(0, weight=1)
         fila_mora.columnconfigure(1, weight=1)
+        fila_mora.columnconfigure(2, weight=1)
 
-        tk.Label(fila_mora, text="Recargo fijo ($):", font=fuente(9, "bold"), bg=WHITE).grid(row=0, column=0, sticky="w", padx=(0, 6))
-        tk.Label(fila_mora, text="Día límite sin mora:", font=fuente(9, "bold"), bg=WHITE).grid(row=0, column=1, sticky="w")
+        tk.Label(fila_mora, text="Mensualidad ($):", font=fuente(9, "bold"), bg=WHITE).grid(row=0, column=0, sticky="w", padx=(0, 6))
+        tk.Label(fila_mora, text="Inscripción ($):", font=fuente(9, "bold"), bg=WHITE).grid(row=0, column=1, sticky="w", padx=(0, 6))
+        tk.Label(fila_mora, text="Día límite:", font=fuente(9, "bold"), bg=WHITE).grid(row=0, column=2, sticky="w")
 
         ent_rec = ttk.Entry(fila_mora, textvariable=self.var_recargo_mora)
         ent_rec.grid(row=1, column=0, sticky="ew", padx=(0, 6), pady=(2, 0))
@@ -140,13 +143,21 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
         err_rec.grid(row=2, column=0, sticky="w", padx=(0, 6))
         self._val_recargo = vincular_validacion(ent_rec, self.var_recargo_mora, err_rec, tipo="decimal", obligatorio=True)
 
+        ent_rec_insc = ttk.Entry(fila_mora, textvariable=self.var_recargo_inscripcion)
+        ent_rec_insc.grid(row=1, column=1, sticky="ew", padx=(0, 6), pady=(2, 0))
+        err_rec_insc = tk.Label(fila_mora, text="", font=fuente(8), bg=WHITE, fg=ROJO)
+        err_rec_insc.grid(row=2, column=1, sticky="w", padx=(0, 6))
+        self._val_recargo_insc = vincular_validacion(
+            ent_rec_insc, self.var_recargo_inscripcion, err_rec_insc, tipo="decimal", obligatorio=True
+        )
+
         ent_dia = ttk.Entry(fila_mora, textvariable=self.var_dia_limite)
-        ent_dia.grid(row=1, column=1, sticky="ew", pady=(2, 0))
+        ent_dia.grid(row=1, column=2, sticky="ew", pady=(2, 0))
         err_dia = tk.Label(fila_mora, text="", font=fuente(8), bg=WHITE, fg=ROJO)
-        err_dia.grid(row=2, column=1, sticky="w")
+        err_dia.grid(row=2, column=2, sticky="w")
         self._val_dia = vincular_validacion(ent_dia, self.var_dia_limite, err_dia, tipo="entero", obligatorio=True, max_len=2)
 
-        self.btn_guardar_mora = ttk.Button(card_mora, text="Guardar recargo por mora", style="Primary.TButton")
+        self.btn_guardar_mora = ttk.Button(card_mora, text="Guardar recargos por mora", style="Primary.TButton")
         self.btn_guardar_mora.pack(fill="x", pady=(4, 0))
 
     def vincular(self, ctrl):
@@ -172,6 +183,7 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
 
     def cargar_mora(self, params: dict):
         self.var_recargo_mora.set(f"{Decimal(params['recargo_diario']):.2f}")
+        self.var_recargo_inscripcion.set(f"{Decimal(params.get('recargo_inscripcion', Decimal('500.00'))):.2f}")
         self.var_dia_limite.set(str(int(params["dia_limite"])))
 
     def _al_seleccionar(self):
@@ -213,15 +225,16 @@ class TarifasAdminView(ttk.Frame, MensajesMixin):
                 self.var_nombre_nuevo.get().strip().upper(),
                 monto)
 
-    def datos_mora(self) -> tuple[Decimal, int]:
-        if not (self._val_recargo() and self._val_dia()):
+    def datos_mora(self) -> tuple[Decimal, Decimal, int]:
+        if not (self._val_recargo() and self._val_recargo_insc() and self._val_dia()):
             raise ValueError("Corrige los datos de recargo marcados en rojo.")
         try:
-            monto = Decimal(self.var_recargo_mora.get().strip())
+            monto_mens = Decimal(self.var_recargo_mora.get().strip())
+            monto_insc = Decimal(self.var_recargo_inscripcion.get().strip())
             dia = int(self.var_dia_limite.get().strip())
         except (InvalidOperation, ValueError):
-            raise ValueError("Capture un monto y un día límite válidos.") from None
-        return monto, dia
+            raise ValueError("Capture montos y un día límite válidos.") from None
+        return monto_mens, monto_insc, dia
 
     def limpiar_nuevo(self):
         self.var_clave_nueva.set("")

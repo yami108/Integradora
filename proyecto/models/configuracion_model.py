@@ -9,6 +9,7 @@ class ConfiguracionModel(BaseModel):
     """Parámetros del sistema en ipr.configuracion. La validación vive aquí (regla de negocio)."""
 
     RECARGO_DIARIO = "RECARGO_DIARIO"
+    RECARGO_INSCRIPCION = "RECARGO_INSCRIPCION"
     TOPE_PORCENTAJE = "RECARGO_TOPE_PORCENTAJE"
     DIA_LIMITE = "DIA_LIMITE_PAGO"
     COBRO_INICIO = "COBRO_INICIO"
@@ -25,7 +26,7 @@ class ConfiguracionModel(BaseModel):
         return d
 
     def _validar(self, clave: str, valor: str) -> str:
-        if clave == self.RECARGO_DIARIO:
+        if clave in (self.RECARGO_DIARIO, self.RECARGO_INSCRIPCION):
             return f"{self._decimal(valor):.2f}"
         if clave == self.TOPE_PORCENTAJE:
             return str(self._decimal(valor).normalize())
@@ -65,8 +66,13 @@ class ConfiguracionModel(BaseModel):
             "id_usuario_modifica = %s WHERE clave = %s", (limpio, id_usuario, clave)) > 0
 
     def parametros_mora(self) -> dict:
+        try:
+            rec_insc = Decimal(self.obtener(self.RECARGO_INSCRIPCION))
+        except ValueError:
+            rec_insc = Decimal("500.00")
         return {
             "recargo_diario": Decimal(self.obtener(self.RECARGO_DIARIO)),
+            "recargo_inscripcion": rec_insc,
             "tope_porcentaje": Decimal(self.obtener(self.TOPE_PORCENTAJE)),
             "dia_limite": int(self.obtener(self.DIA_LIMITE)),
         }

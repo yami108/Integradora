@@ -11,21 +11,53 @@ class ErrorBaseDatos(Exception):
     """Error de base de datos ya envuelto para que los controladores no dependan de psycopg2."""
 
 
+class ErrorConexionRed(ErrorBaseDatos):
+    """Error específico cuando no hay internet o no se alcanza el servidor."""
+
+
+def _mensaje_error_red(exc: Exception) -> str:
+    txt = str(exc).lower()
+    if any(p in txt for p in (
+        "could not translate host name",
+        "name or service not known",
+        "getaddrinfo failed",
+        "network is unreachable",
+        "no route to host",
+        "connection refused",
+        "timeout",
+        "timed out",
+        "server closed the connection",
+        "ssl connection has been closed",
+    )):
+        return (
+            "No se pudo conectar con el servidor del sistema.\n\n"
+            "• Verifica que tu computadora esté conectada a internet (Wi-Fi o cable).\n"
+            "• Si estás en la red del instituto, asegúrate de tener salida a internet."
+        )
+    return "No fue posible establecer comunicación con la base de datos. Verifica tu conexión a internet."
+
+
 class Conexion:
     """Singleton con pool de conexiones. Los modelos nunca abren conexiones por su cuenta."""
 
     _instancia = None
 
     def __init__(self):
-        # El nombre de la BD fue creado con comillas: "IPR_durango" (sensible a mayúsculas).
-        self._pool = SimpleConnectionPool(
-            1, 5,
-            dbname=os.getenv("IPR_DB_NAME", "IPR_durango"),
-            user=os.getenv("IPR_DB_USER", "postgres"),
-            password=os.getenv("IPR_DB_PASSWORD", "Yami123"),
-            host=os.getenv("IPR_DB_HOST", "localhost"),
-            port=os.getenv("IPR_DB_PORT", "5432"),
-        )
+        try:
+            self._pool = SimpleConnectionPool(
+                1, 5,
+                dbname=os.getenv("IPR_DB_NAME", "postgres"),
+                user=os.getenv("IPR_DB_USER", "app_ipr.fwnurkyrtxonztarqfyn"),
+                password=os.getenv("IPR_DB_PASSWORD", "IntegradoraIPR09122026"),
+                host=os.getenv("IPR_DB_HOST", "aws-0-us-east-2.pooler.supabase.com"),
+                port=os.getenv("IPR_DB_PORT", "5432"),
+                sslmode="require",
+                connect_timeout=8,
+            )
+        except psycopg2.OperationalError as exc:
+            raise ErrorConexionRed(_mensaje_error_red(exc)) from exc
+        except psycopg2.Error as exc:
+            raise ErrorBaseDatos("No se pudo iniciar la conexión con la base de datos.") from exc
 
     @classmethod
     def instancia(cls) -> "Conexion":
@@ -36,11 +68,21 @@ class Conexion:
     @contextmanager
     def transaccion(self):
         """Entrega un cursor (filas como dict). Commit al salir, rollback ante error."""
-        conn = self._pool.getconn()
+        try:
+            conn = self._pool.getconn()
+        except psycopg2.OperationalError as exc:
+            raise ErrorConexionRed(_mensaje_error_red(exc)) from exc
+
         try:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
                 yield cur
             conn.commit()
+        except psycopg2.OperationalError as exc:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+            raise ErrorConexionRed(_mensaje_error_red(exc)) from exc
         except psycopg2.Error as exc:
             conn.rollback()
             raise ErrorBaseDatos(exc.pgerror or str(exc)) from exc

@@ -92,7 +92,7 @@ class PersonalModel(BaseModel):
     def _proteger_cuenta_admin(self, id_personal: int) -> None:
         cuenta = self._fetch_one("SELECT rol FROM ipr.usuarios WHERE id_personal = %s", (id_personal,))
         if cuenta and cuenta["rol"] == "ADMINISTRADOR":
-            raise ValueError("No puede modificar ni desactivar el expediente de un Administrador.")
+            raise ValueError("No puede modificar, desactivar ni eliminar el expediente de un Administrador.")
 
     def crear(self, p: Personal, id_usuario: int | None = None) -> int:
         if not self._sin_usuarios():
@@ -126,6 +126,24 @@ class PersonalModel(BaseModel):
                     raise ValueError("Es el único ADMINISTRADOR activo: el sistema no puede quedarse sin uno.")
         return self._execute("UPDATE ipr.personal SET estatus = %s WHERE id_personal = %s",
                              (activo, id_personal)) > 0
+
+    def eliminar(self, id_personal: int, id_usuario: int) -> bool:
+        self._exigir_usuario_activo(id_usuario)
+        self._proteger_cuenta_admin(id_personal)
+        cuenta = self._fetch_one("SELECT username FROM ipr.usuarios WHERE id_personal = %s", (id_personal,))
+        if cuenta:
+            raise ValueError(
+                f"No se puede eliminar porque tiene la cuenta de usuario '{cuenta['username']}' vinculada. "
+                "Desactívelo en su lugar."
+            )
+        if self.contar_asignaciones(id_personal) > 0:
+            raise ValueError("No se puede eliminar porque tiene materias asignadas. Quítelas o desactívelo.")
+        try:
+            return self._execute("DELETE FROM ipr.personal WHERE id_personal = %s", (id_personal,)) > 0
+        except Exception:
+            raise ValueError(
+                "No se puede eliminar porque tiene registros asociados en el sistema. Desactívelo en su lugar."
+            ) from None
 
     def obtener(self, id_personal: int):
         return self._fetch_one("SELECT * FROM ipr.personal WHERE id_personal = %s", (id_personal,))

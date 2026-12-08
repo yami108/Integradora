@@ -6,6 +6,7 @@ from models.usuario_model import UsuarioModel
 
 if __name__ == "__main__":
     print("== Alta del primer Administrador ==")
+    
     p = Personal(
         tipo_personal="DIRECTIVO",
         nombre=input("Nombre: "), primer_apellido=input("Primer apellido: "),

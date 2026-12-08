@@ -139,8 +139,8 @@ _REGLAS_VALIDACION = {
         "Solo letras y números.",
     ),
     "clave": (
-        re.compile(r"^[A-Za-z0-9_-]*$"),
-        "Solo letras, números, '-' o '_'.",
+        re.compile(r"^[A-Za-z0-9/_-]*$"),
+        "Solo letras, números, '/', '-' o '_'.",
     ),
     "usuario": (
         re.compile(r"^[A-Za-z0-9._-]*$"),

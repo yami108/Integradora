@@ -29,7 +29,7 @@ def _limpiar_pos(texto: str) -> str:
 
 def _obtener_logo_bn() -> str | None:
     """Convierte el logo institucional a escala de grises para impresión térmica real."""
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    base_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     for nombre in ("logo-ipr.jpg", "logo-ipr.jpeg", "logo-ipr.png"):
         for carpeta in ("assets", ""):
             ruta = os.path.join(base_dir, carpeta, nombre) if carpeta else os.path.join(base_dir, nombre)
@@ -42,6 +42,7 @@ def _obtener_logo_bn() -> str | None:
                 except Exception:
                     return ruta
     return None
+
 
 def _envolver(texto: str, max_chars: int = 38) -> list[str]:
     palabras = texto.split()

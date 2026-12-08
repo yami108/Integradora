@@ -6,6 +6,7 @@ from models.conexion import BaseModel
 ESTATUS = ("ACTIVO", "BAJA", "EGRESADO")
 GENEROS = ("MASCULINO", "FEMENINO", "OTRO")
 _PATRON_NOMBRE = re.compile(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s.'-]+$")
+_PATRON_MATRICULA = re.compile(r"^[A-Z0-9/-]+$")
 
 
 class AlumnoModel(BaseModel):
@@ -35,8 +36,8 @@ class AlumnoModel(BaseModel):
             raise ValueError("Seleccione el grupo del alumno.")
         if not d["matricula"] or not d["nombre"] or not d["primer_apellido"]:
             raise ValueError("Matrícula, nombre y primer apellido son obligatorios.")
-        if not d["matricula"].isalnum():
-            raise ValueError("La matrícula solo puede contener letras y números (sin espacios ni símbolos).")
+        if not _PATRON_MATRICULA.match(d["matricula"]):
+            raise ValueError("La matrícula solo puede contener letras, números, diagonal (/) y guion (-).")
         for campo_nom, etiqueta in (("nombre", "El nombre"), ("primer_apellido", "El primer apellido"),
                                     ("segundo_apellido", "El segundo apellido")):
             if d[campo_nom] and not _PATRON_NOMBRE.match(d[campo_nom]):
@@ -108,7 +109,7 @@ class AlumnoModel(BaseModel):
         return self._fetch_one("SELECT * FROM ipr.alumnos WHERE id_alumno = %s", (id_alumno,))
 
     def listar(self, id_grupo: int | None = None, estatus: str | None = None, texto: str = ""):
-        sql = ("SELECT a.*, g.grado_grupo, g.turno, g.ciclo_escolar FROM ipr.alumnos a "
+        sql = ("SELECT a.*, g.grado_grupo, g.turno, g.ciclo_escolar, g.clave_carrera FROM ipr.alumnos a "
                "JOIN ipr.grupos g USING (id_grupo) WHERE TRUE")
         params: list = []
         if id_grupo:
