@@ -1,7 +1,0 @@
-TÉRMINOS Y CONDICIONES DE USO - SISTEMA IPR DURANGO
-
-1. Uso Autorizado: Este software es para uso exclusivo del personal administrativo y de caja autorizado por IPR Durango.
-2. Confidencialidad: La información de alumnos, matrículas, pagos y reportes financieros es estrictamente confidencial. Queda prohibida su divulgación o extracción no autorizada.
-3. Responsabilidad: Cada usuario es responsable de los movimientos, cobros y cancelaciones registrados bajo su cuenta de acceso.
-
-Al hacer clic en "Acepto el acuerdo" y continuar con la instalación, usted acepta cumplir con estas disposiciones.
