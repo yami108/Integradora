@@ -1,0 +1,19 @@
+# Base de datos PostgreSQL
+psycopg2-binary==2.9.13
+
+# Seguridad y contraseñas
+bcrypt==5.0.0
+
+# Interfaz gráfica y manejo de imágenes
+pillow==12.3.0
+
+# Generación de reportes y recibos PDF
+reportlab==5.0.0
+fpdf==1.7.2
+
+# Utilidades y configuración
+python-dotenv==1.2.2
+python-dateutil==3.0.0
+
+# Empaquetado a ejecutable (.exe)
+pyinstaller==6.22.3
