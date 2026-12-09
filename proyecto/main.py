@@ -8,6 +8,7 @@ if getattr(sys, "frozen", False):
 
 from controllers.alumno_controller import AlumnoController
 from controllers.asignacion_controller import AsignacionController
+from controllers.grupo_controller import GrupoController
 from controllers.login_controller import LoginController
 from controllers.pago_controller import PagoController
 from controllers.personal_controller import PersonalController
@@ -161,7 +162,9 @@ class App(tk.Tk):
         self._controlador.iniciar()
 
     def _montar_grupos(self):
-        self._montar(GruposView(self._shell.contenido, self.grupo_model, self.sesion))
+        vista = self._montar(GruposView(self._shell.contenido, self.sesion))
+        self._controlador = GrupoController(vista, self.grupo_model, self.sesion)
+        self._controlador.iniciar()
 
     def _montar_academico(self):
         vista = self._montar(AsignacionesView(self._shell.contenido))

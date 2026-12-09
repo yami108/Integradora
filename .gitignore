@@ -1,0 +1,6 @@
+build/
+dist/
+Instalador_IPR_Durango/
+*.spec
+__pycache__/
+*.pyc
